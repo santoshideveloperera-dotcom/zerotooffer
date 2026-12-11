@@ -1,0 +1,457 @@
+### js-debounce | JavaScript | M | -
+sig: debounce(fn, wait)
+> Return a debounced version of <code>fn</code>: it runs only after <code>wait</code> ms have passed without another call, with the latest arguments and the caller’s <code>this</code>. Each test fires calls at given times and checks which arguments actually ran.
+--- solution
+function debounce(fn, wait) {
+  let t;
+  return function (...args) {
+    clearTimeout(t);
+    t = setTimeout(() => fn.apply(this, args), wait);
+  };
+}
+--- wrap
+const [wait, calls] = args; const ran = [];
+const d = impl(function (x) { ran.push(x + (this && this.tag ? this.tag : '')); }, wait);
+const ctx = { tag: '', d };
+const start = Date.now();
+for (const [at, x] of calls) { const delay = at - (Date.now() - start); if (delay > 0) await new Promise(r => setTimeout(r, delay)); ctx.d(x); }
+await new Promise(r => setTimeout(r, wait + 60));
+return ran;
+--- tests
+[40,[[0,"a"],[10,"b"],[20,"c"]]] => ["c"]
+[30,[[0,"a"],[80,"b"]]] => ["a","b"]
+[30,[[0,"x"]]] => ["x"]
+--- hint
+Keep one timer in a closure. Every call clears it and starts a new one; use fn.apply(this, args) so methods keep their this.
+
+### js-throttle | JavaScript | M | -
+sig: throttle(fn, wait)
+> Return a throttled <code>fn</code> that runs immediately on the first call, then at most once per <code>wait</code> ms; calls during the wait are dropped (leading-edge throttle).
+--- solution
+function throttle(fn, wait) {
+  let last = -Infinity;
+  return function (...args) {
+    const now = Date.now();
+    if (now - last >= wait) { last = now; fn.apply(this, args); }
+  };
+}
+--- wrap
+const [wait, calls] = args; const ran = [];
+const f = impl(x => ran.push(x), wait); const start = Date.now();
+for (const [at, x] of calls) { const delay = at - (Date.now() - start); if (delay > 0) await new Promise(r => setTimeout(r, delay)); f(x); }
+return ran;
+--- tests
+[100,[[0,1],[20,2],[40,3]]] => [1]
+[50,[[0,1],[20,2],[120,3],[140,4]]] => [1,3]
+[10,[[0,"a"]]] => ["a"]
+--- hint
+Remember when fn last ran; run again only if at least wait ms have passed.
+
+### js-curry | JavaScript | M | -
+sig: curry(fn)
+> Return a curried version of <code>fn</code>: it collects arguments across calls (one or several at a time) and calls <code>fn</code> once it has <code>fn.length</code> arguments.
+--- solution
+function curry(fn) {
+  return function curried(...args) {
+    return args.length >= fn.length ? fn.apply(this, args) : (...more) => curried.apply(this, [...args, ...more]);
+  };
+}
+--- wrap
+const add3 = (a, b, c) => a + b + c; const c = impl(add3);
+return [c(1)(2)(3), c(1, 2)(3), c(1)(2, 3), c(1, 2, 3), impl((a, b) => a * b)(args[0])(args[1])];
+--- tests
+[4,5] => [6,6,6,6,20]
+[0,9] => [6,6,6,6,0]
+--- hint
+Compare the number of collected arguments with fn.length; if not enough, return a function that collects more.
+
+### js-deep-clone | JavaScript | M | -
+sig: deepClone(value)
+> Deep-copy plain objects, arrays, Dates, Maps and Sets, including circular references. Primitives are returned as is.
+--- solution
+function deepClone(v, seen = new WeakMap()) {
+  if (v === null || typeof v !== "object") return v;
+  if (seen.has(v)) return seen.get(v);
+  if (v instanceof Date) return new Date(v);
+  if (v instanceof Map) { const m = new Map(); seen.set(v, m); v.forEach((val, k) => m.set(deepClone(k, seen), deepClone(val, seen))); return m; }
+  if (v instanceof Set) { const s = new Set(); seen.set(v, s); v.forEach(x => s.add(deepClone(x, seen))); return s; }
+  const out = Array.isArray(v) ? [] : {};
+  seen.set(v, out);
+  for (const k of Object.keys(v)) out[k] = deepClone(v[k], seen);
+  return out;
+}
+--- wrap
+const src = { n: 1, arr: [1, { x: 2 }], d: new Date(args[0]), m: new Map([["k", { deep: true }]]), s: new Set([1, 2]) };
+src.self = src;
+const c = impl(src);
+return [c !== src, c.arr !== src.arr, c.arr[1].x, c.d instanceof Date && c.d.getTime() === args[0] && c.d !== src.d, c.m.get("k").deep && c.m.get("k") !== src.m.get("k"), c.s.has(2) && c.s !== src.s, c.self === c, impl(5), impl(null)];
+--- tests
+[0] => [true,true,2,true,true,true,true,5,null]
+[86400000] => [true,true,2,true,true,true,true,5,null]
+--- hint
+Recurse by type, and keep a WeakMap from original to copy so circular references point at the copy instead of looping forever.
+
+### js-deep-equal | JavaScript | M | -
+sig: deepEqual(a, b)
+> Return whether two values are deeply equal: same primitives (treat NaN as equal to NaN), or arrays/plain objects with the same keys and deeply equal values.
+--- solution
+function deepEqual(a, b) {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+}
+--- wrap
+return args[0].map(([a, b]) => impl(a, b));
+--- tests
+[[[1,1],[{"a":[1,{"b":2}]},{"a":[1,{"b":2}]}],[{"a":1},{"a":1,"b":2}],[[1,2],{"0":1,"1":2}]]] => [true,true,false,false]
+[[["x","x"],[null,{}],[{"a":{"b":{"c":[1]}}},{"a":{"b":{"c":[2]}}}]]] => [true,false,false]
+--- hint
+Handle primitives with Object.is, then compare key counts and recurse over keys. Arrays and objects with the same keys are still different types.
+
+### js-flatten | JavaScript | E | -
+sig: flatten(arr, depth)
+> Flatten nested arrays up to <code>depth</code> levels (default Infinity) without using <code>Array.prototype.flat</code>.
+--- solution
+function flatten(arr, depth = Infinity) {
+  return arr.reduce((acc, x) => Array.isArray(x) && depth > 0 ? acc.concat(flatten(x, depth - 1)) : acc.concat([x]), []);
+}
+--- wrap
+return [impl(args[0]), impl(args[0], 1)];
+--- tests
+[[1,[2,[3,[4]]],5]] => [[1,2,3,4,5],[1,2,[3,[4]],5]]
+[[[],[[]]]] => [[],[[]]]
+--- hint
+Recurse into array items while depth is above zero; otherwise keep the item as is.
+
+### js-flatten-object | JavaScript | M | -
+sig: flattenObject(obj)
+> Flatten a nested object into dot-separated keys: <code>{a:{b:1}}</code> → <code>{"a.b":1}</code>. Arrays use their index as a key segment. Empty objects disappear.
+--- solution
+function flattenObject(obj, prefix = "", out = {}) {
+  for (const [k, v] of Object.entries(obj)) {
+    const key = prefix ? prefix + "." + k : k;
+    if (v !== null && typeof v === "object") flattenObject(v, key, out); else out[key] = v;
+  }
+  return out;
+}
+--- tests
+[{"a":{"b":1,"c":{"d":2}},"e":3}] => {"a.b":1,"a.c.d":2,"e":3}
+[{"list":[10,{"x":1}],"n":null}] => {"list.0":10,"list.1.x":1,"n":null}
+[{}] => {}
+--- hint
+Recurse with the key path so far; write a value when it isn’t an object (null counts as a value).
+
+### js-promise-all | JavaScript | M | -
+sig: promiseAll(items)
+> Implement <code>Promise.all</code>: resolve with all values in input order, reject with the first rejection; non-promise values count as resolved; an empty input resolves to [].
+--- solution
+function promiseAll(items) {
+  return new Promise((resolve, reject) => {
+    const out = []; let left = items.length;
+    if (!left) return resolve(out);
+    items.forEach((p, i) => Promise.resolve(p).then(v => { out[i] = v; if (--left === 0) resolve(out); }, reject));
+  });
+}
+--- wrap
+const mk = x => !Array.isArray(x) ? x : new Promise((r, j) => setTimeout(() => x[2] ? j(new Error(x[1])) : r(x[1]), x[0]));
+try { return await impl(args[0].map(mk)); } catch (e) { return "rejected: " + e.message; }
+--- tests
+[[[30,"a"],[10,"b"],"plain"]] => ["a","b","plain"]
+[[[30,"a"],[10,"boom",true]]] => "rejected: boom"
+[[]] => []
+--- hint
+Count outstanding items; store each result at its own index; reject on the first failure.
+
+### js-promise-all-settled | JavaScript | M | -
+sig: promiseAllSettled(items)
+> Implement <code>Promise.allSettled</code>: always resolve with <code>{status:"fulfilled", value}</code> or <code>{status:"rejected", reason}</code> per input, in order.
+--- solution
+function promiseAllSettled(items) {
+  return Promise.all(items.map(p => Promise.resolve(p).then(value => ({ status: "fulfilled", value }), reason => ({ status: "rejected", reason }))));
+}
+--- wrap
+const mk = ([ms, v, bad]) => new Promise((r, j) => setTimeout(() => bad ? j(v) : r(v), ms));
+return await impl(args[0].map(mk));
+--- tests
+[[[20,1],[5,"x",true]]] => [{"status":"fulfilled","value":1},{"status":"rejected","reason":"x"}]
+[[]] => []
+--- hint
+Map every input to a promise that always fulfils with a status object, then wait for all of them.
+
+### js-promise-pool | JavaScript | H | -
+sig: runWithLimit(tasks, limit)
+> <code>tasks</code> are functions returning promises. Run them with at most <code>limit</code> in flight at once and resolve with all results in input order.
+--- solution
+async function runWithLimit(tasks, limit) {
+  const out = new Array(tasks.length); let next = 0;
+  const worker = async () => { while (next < tasks.length) { const i = next++; out[i] = await tasks[i](); } };
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+  return out;
+}
+--- wrap
+const [limit, durations] = args; let running = 0, peak = 0;
+const tasks = durations.map((ms, i) => () => { running++; peak = Math.max(peak, running); return new Promise(r => setTimeout(() => { running--; r(i * 10); }, ms)); });
+const res = await impl(tasks, limit);
+return [res, peak];
+--- tests
+[2,[30,10,20,10,5]] => [[0,10,20,30,40],2]
+[3,[5,5]] => [[0,10],2]
+[1,[10,10,10]] => [[0,10,20],1]
+--- hint
+Start limit “workers”; each worker repeatedly takes the next task index until none are left.
+
+### js-retry | JavaScript | M | -
+sig: retry(fn, attempts, delayMs)
+> Call the async <code>fn</code>; if it rejects, wait <code>delayMs</code> and try again, up to <code>attempts</code> calls in total. Resolve with the first success, or reject with the last error.
+--- solution
+async function retry(fn, attempts, delayMs) {
+  let last;
+  for (let i = 0; i < attempts; i++) {
+    try { return await fn(); } catch (e) { last = e; if (i < attempts - 1) await new Promise(r => setTimeout(r, delayMs)); }
+  }
+  throw last;
+}
+--- wrap
+const [failTimes, attempts] = args; let calls = 0;
+const fn = async () => { calls++; if (calls <= failTimes) throw new Error("fail " + calls); return "ok"; };
+try { const v = await impl(fn, attempts, 5); return [v, calls]; } catch (e) { return [e.message, calls]; }
+--- tests
+[2,3] => ["ok",3]
+[5,3] => ["fail 3",3]
+[0,1] => ["ok",1]
+--- hint
+Loop up to attempts times with try/catch around await fn(); sleep between failures and rethrow the last error.
+
+### js-memoize | JavaScript | E | -
+sig: memoize(fn)
+> Return a memoized <code>fn</code> that caches results by its arguments (assume they’re JSON-serialisable).
+--- solution
+function memoize(fn) {
+  const cache = new Map();
+  return function (...args) {
+    const key = JSON.stringify(args);
+    if (!cache.has(key)) cache.set(key, fn.apply(this, args));
+    return cache.get(key);
+  };
+}
+--- wrap
+let calls = 0; const m = impl((a, b) => { calls++; return a + b; });
+const r = args[0].map(([a, b]) => m(a, b));
+return [r, calls];
+--- tests
+[[[1,2],[1,2],[2,1],[1,2]]] => [[3,3,3,3],2]
+[[[0,0]]] => [[0],1]
+--- hint
+Build a cache key from the arguments and store results in a Map.
+
+### js-once | JavaScript | E | -
+sig: once(fn)
+> Return a function that calls <code>fn</code> only the first time and returns that first result on every later call.
+--- solution
+function once(fn) {
+  let done = false, result;
+  return function (...args) { if (!done) { done = true; result = fn.apply(this, args); } return result; };
+}
+--- wrap
+let calls = 0; const f = impl(x => { calls++; return x * 2; });
+return [f(args[0]), f(99), f(100), calls];
+--- tests
+[5] => [10,10,10,1]
+[0] => [0,0,0,1]
+--- hint
+Keep a flag and the stored result in the closure.
+
+### js-pipe | JavaScript | E | -
+sig: pipe(...fns)
+> Return a function that passes its input through <code>fns</code> from left to right.
+--- solution
+function pipe(...fns) { return x => fns.reduce((v, f) => f(v), x); }
+--- wrap
+const inc = x => x + 1, dbl = x => x * 2, str = x => "v" + x;
+return [impl(inc, dbl, str)(args[0]), impl(dbl, inc)(args[0]), impl()(args[0])];
+--- tests
+[3] => ["v8",7,3]
+[0] => ["v2",1,0]
+--- hint
+reduce over the functions, feeding each result into the next one.
+
+### js-event-emitter | JavaScript | M | -
+sig: EventEmitter()
+cls: true
+> Implement <code>on(event, listenerName)</code>, <code>off(event, listenerName)</code>, <code>emit(event, value)</code> (returns the number of listeners called) and <code>once(event, listenerName)</code>. Listeners are identified by name in these tests; <code>log()</code> returns calls so far as "name:value".
+--- starter
+class EventEmitter {
+  constructor() { this.calls = []; }
+  // a listener named n just records n + ":" + value
+  listener(n) { return v => this.calls.push(n + ":" + v); }
+  on(event, name) {}
+  off(event, name) {}
+  once(event, name) {}
+  emit(event, value) {}
+  log() { return this.calls.join(","); }
+}
+--- solution
+class EventEmitter {
+  constructor() { this.calls = []; this.map = new Map(); }
+  listener(n) { return v => this.calls.push(n + ":" + v); }
+  on(e, n, onceFlag = false) { if (!this.map.has(e)) this.map.set(e, []); this.map.get(e).push({ n, fn: this.listener(n), once: onceFlag }); }
+  off(e, n) { const l = this.map.get(e); if (l) { const i = l.findIndex(x => x.n === n); if (i >= 0) l.splice(i, 1); } }
+  once(e, n) { this.on(e, n, true); }
+  emit(e, v) { const l = [...(this.map.get(e) || [])]; for (const x of l) { if (x.once) this.off(e, x.n); x.fn(v); } return l.length; }
+  log() { return this.calls.join(","); }
+}
+--- tests
+[[["EventEmitter"],["on","order","email"],["on","order","sms"],["emit","order",1],["off","order","sms"],["emit","order",2],["log"]]] => [null,null,null,2,null,1,"email:1,sms:1,email:2"]
+[[["EventEmitter"],["once","x","a"],["emit","x",1],["emit","x",2],["emit","y",3],["log"]]] => [null,null,1,0,0,"a:1"]
+--- hint
+Map each event to a list of listeners. once wraps a listener that removes itself before running. Copy the list before emitting, in case listeners change it.
+
+### js-get | JavaScript | E | -
+sig: get(obj, path, defaultValue)
+> Read a nested value by path, like lodash <code>get</code>: <code>"a.b[0].c"</code> or an array of keys. Return <code>defaultValue</code> when any step is missing.
+--- solution
+function get(obj, path, defaultValue) {
+  const keys = Array.isArray(path) ? path : path.replace(/\[(\w+)\]/g, ".$1").split(".").filter(Boolean);
+  let cur = obj;
+  for (const k of keys) { if (cur == null || !(k in Object(cur))) return defaultValue; cur = cur[k]; }
+  return cur === undefined ? defaultValue : cur;
+}
+--- tests
+[{"a":{"b":[{"c":7}]}},"a.b[0].c",null] => 7
+[{"a":{"b":[{"c":7}]}},["a","b","0","c"],null] => 7
+[{"a":{}},"a.x.y","none"] => "none"
+--- hint
+Normalise "a.b[0]" into keys ["a","b","0"], then walk step by step, bailing out on null or undefined.
+
+### js-group-by | JavaScript | E | -
+sig: groupBy(items, keyFn)
+> Group items into an object keyed by <code>keyFn(item)</code>, keeping original order inside groups. In tests, keyFn is given as a property name.
+--- solution
+function groupBy(items, keyFn) {
+  const f = typeof keyFn === "function" ? keyFn : x => x[keyFn];
+  return items.reduce((acc, x) => { const k = f(x); (acc[k] ||= []).push(x); return acc; }, {});
+}
+--- tests
+[[{"c":"Pune","n":1},{"c":"Delhi","n":2},{"c":"Pune","n":3}],"c"] => {"Pune":[{"c":"Pune","n":1},{"c":"Pune","n":3}],"Delhi":[{"c":"Delhi","n":2}]}
+[[],"x"] => {}
+--- hint
+reduce into an object, creating the array for a key the first time you see it.
+
+### js-chunk | JavaScript | E | -
+sig: chunk(arr, size)
+> Split an array into groups of <code>size</code>; the last group may be smaller.
+--- solution
+function chunk(arr, size) { const out = []; for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size)); return out; }
+--- tests
+[[1,2,3,4,5],2] => [[1,2],[3,4],[5]]
+[[1,2,3],5] => [[1,2,3]]
+[[],3] => []
+--- hint
+Step through the array size items at a time and slice.
+
+### js-my-bind | JavaScript | M | -
+sig: myBind(fn, ctx, ...preset)
+> Implement <code>Function.prototype.bind</code> as a function: fix <code>this</code> to ctx and prepend preset arguments. When the result is called with <code>new</code>, construct the original function instead.
+--- solution
+function myBind(fn, ctx, ...preset) {
+  function bound(...args) {
+    if (new.target) return new fn(...preset, ...args);
+    return fn.apply(ctx, [...preset, ...args]);
+  }
+  bound.prototype = fn.prototype;
+  return bound;
+}
+--- wrap
+function greet(g, p) { return g + ", " + this.name + p; }
+function Point(x, y) { this.x = x; this.y = y; }
+const b = impl(greet, { name: args[0] }, "Hi");
+const P = impl(Point, { ignored: true }, 1);
+const pt = new P(2);
+return [b("!"), b.call({ name: "other" }, "?"), pt.x + pt.y, pt instanceof Point];
+--- tests
+["Asha"] => ["Hi, Asha!","Hi, Asha?",3,true]
+["Bilal"] => ["Hi, Bilal!","Hi, Bilal?",3,true]
+--- hint
+Return a function that calls fn.apply(ctx, [...preset, ...args]). Detect new with new.target, and share the prototype so instanceof works.
+
+### js-classnames | JavaScript | E | -
+sig: classNames(...args)
+> Like the <code>classnames</code> package: accept strings, numbers, arrays (nested) and objects whose truthy keys are included. Skip falsy values. Return a space-separated string.
+--- solution
+function classNames(...args) {
+  const out = [];
+  for (const a of args) {
+    if (!a) continue;
+    if (typeof a === "string" || typeof a === "number") out.push(a);
+    else if (Array.isArray(a)) { const s = classNames(...a); if (s) out.push(s); }
+    else if (typeof a === "object") for (const [k, v] of Object.entries(a)) if (v) out.push(k);
+  }
+  return out.join(" ");
+}
+--- tests
+["btn",{"active":true,"disabled":false},["lg",["x"]]] => "btn active lg x"
+[null,false,"",0,"a"] => "a"
+[] => ""
+--- hint
+Walk the arguments by type; recurse into arrays and include object keys with truthy values.
+
+### js-render-template | JavaScript | E | -
+sig: render(template, data)
+> Replace <code>{{ path }}</code> placeholders (spaces optional, dotted paths allowed) with values from <code>data</code>. Missing values become an empty string.
+--- solution
+function render(template, data) {
+  return template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, path) => {
+    const v = path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), data);
+    return v == null ? "" : String(v);
+  });
+}
+--- tests
+["Hi {{name}}, order {{ order.id }}!",{"name":"Asha","order":{"id":42}}] => "Hi Asha, order 42!"
+["{{a}}{{b}}",{"a":0}] => "0"
+["none",{}] => "none"
+--- hint
+Use replace with a regex and a function; resolve each dotted path step by step.
+
+### js-parse-query | JavaScript | M | -
+sig: parseQuery(qs)
+> Parse a query string into an object. Decode values; repeated keys become arrays; a key without "=" is <code>true</code>. A leading "?" is allowed.
+--- solution
+function parseQuery(qs) {
+  const out = {};
+  for (const part of qs.replace(/^\?/, "").split("&")) {
+    if (!part) continue;
+    const i = part.indexOf("=");
+    const k = decodeURIComponent(i < 0 ? part : part.slice(0, i));
+    const v = i < 0 ? true : decodeURIComponent(part.slice(i + 1).replace(/\+/g, " "));
+    if (k in out) out[k] = [].concat(out[k], v); else out[k] = v;
+  }
+  return out;
+}
+--- tests
+["?q=chai%20latte&page=2&tag=a&tag=b"] => {"q":"chai latte","page":"2","tag":["a","b"]}
+["debug&x=1+2"] => {"debug":true,"x":"1 2"}
+[""] => {}
+--- hint
+Split on &, then on the first =. Decode both sides, treat + as a space, and turn repeats into arrays.
+
+### js-array-map | JavaScript | E | -
+sig: myMap(arr, fn)
+> Implement <code>Array.prototype.map</code> as a function: call <code>fn(value, index, array)</code> and skip holes in sparse arrays (they stay holes).
+--- solution
+function myMap(arr, fn) {
+  const out = new Array(arr.length);
+  for (let i = 0; i < arr.length; i++) if (i in arr) out[i] = fn(arr[i], i, arr);
+  return out;
+}
+--- wrap
+const sparse = [1, , 3];
+const r = impl(sparse, (x, i) => x * 10 + i);
+return [impl(args[0], (x, i, a) => x + i + a.length), r.length, 1 in r, r[2]];
+--- tests
+[[1,2,3]] => [[4,6,8],3,false,32]
+[[]] => [[],3,false,32]
+--- hint
+Loop over indexes and use "i in arr" to skip holes; the result has the same length.

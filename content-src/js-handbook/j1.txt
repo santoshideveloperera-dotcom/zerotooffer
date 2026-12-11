@@ -1,0 +1,468 @@
+### types | Fundamentals | Data types, typeof and type conversion | /types, /type-conversions
+> JavaScript has 8 types. Most interview traps come from how values silently convert between them.
+<p>There are <b>7 primitive types</b> — <code>string</code>, <code>number</code>, <code>bigint</code>, <code>boolean</code>, <code>undefined</code>, <code>null</code> and <code>symbol</code> — plus <b>object</b> (which includes arrays, functions, dates and everything else). Primitives are immutable and copied by value; objects are shared by reference.</p>
+<p><code>typeof</code> tells you the type, with two famous quirks: <code>typeof null</code> is <code>"object"</code> (a bug kept for backward compatibility), and functions report <code>"function"</code> even though they are objects. Use <code>Array.isArray()</code> for arrays and <code>value === null</code> for null.</p>
+```run
+console.log(typeof 42, typeof "hi", typeof 10n, typeof true);
+console.log(typeof undefined, typeof Symbol("id"));
+console.log(typeof null);          // the historical bug
+console.log(typeof [], typeof {}, typeof function () {});
+console.log(Array.isArray([]));
+```
+<h4>Three kinds of conversion</h4>
+<ul><li><b>To string</b>: <code>String(x)</code>, template literals, or <code>+</code> when either side is a string.</li>
+<li><b>To number</b>: <code>Number(x)</code>, unary <code>+x</code>, and every maths operator except binary <code>+</code>. Rules: <code>""</code> → 0, <code>" 12 "</code> → 12, <code>"12px"</code> → NaN, <code>true</code> → 1, <code>null</code> → 0, <code>undefined</code> → NaN.</li>
+<li><b>To boolean</b>: in <code>if</code>, <code>!</code>, <code>&amp;&amp;</code> and <code>||</code>. Only 8 values are <b>falsy</b>: <code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>""</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code>. Everything else is truthy, including <code>"0"</code>, <code>" "</code>, <code>[]</code> and <code>{}</code>.</li></ul>
+```run
+console.log("5" + 2, "5" - 2, "5" * "2");
+console.log(+"", +" 12 ", +"12px", +true, +null, +undefined);
+console.log(Boolean("0"), Boolean(" "), Boolean([]), Boolean(0), Boolean(NaN));
+console.log(1 + 2 + "3", "1" + 2 + 3);   // left to right
+```
+```quiz
+console.log(JSON.stringify([] + []), JSON.stringify([] + {}), 1 + true + "1");
+@@
+* "" "[object Object]" 21
+- 0 "[object Object]" 3
+- "[]" "{}" 21
+- "" "{}" 2true1
+why: Arrays and objects convert to strings before +: [] becomes "" and {} becomes "[object Object]". 1 + true is 2 (true → 1), then 2 + "1" joins strings: "21".
+```
+```quiz
+console.log(null + 1, undefined + 1, "3" * "4", "a" * 1);
+@@
+* 1 NaN 12 NaN
+- null1 undefined1 12 NaN
+- 1 1 12 0
+- NaN NaN 34 NaN
+why: In maths, null becomes 0 and undefined becomes NaN. "3" * "4" converts both strings to numbers. "a" can’t become a number, so the result is NaN.
+```
+```qa
+Q: Why is typeof null "object"?
+A: In the first JavaScript engine, values were stored with a type tag, and null used the same tag as objects (all zero bits). Fixing it would break old websites, so it stayed. Check for null with <code>x === null</code>.
+Q: What are the falsy values?
+A: false, 0, -0, 0n, "" (empty string), null, undefined and NaN. Everything else, including "0", "false", [] and {}, is truthy.
+Q: How do you reliably check a value’s type?
+A: <code>typeof</code> for primitives and functions, <code>x === null</code> for null, <code>Array.isArray</code> for arrays, <code>instanceof</code> for class instances, and <code>Object.prototype.toString.call(x)</code> (gives "[object Date]" etc.) when you need the exact built-in type.
+```
+```pit
+Using typeof to detect arrays or null.
+Assuming "0" or [] is falsy (both are truthy).
+Adding numbers read from inputs or query strings without converting them first: "2" + 2 is "22".
+```
+
+### equality | Fundamentals | Comparisons, == vs === and Object.is | /comparison
+> Use === by default. Know exactly what == does, because interviewers will ask.
+<p><b>Strict equality <code>===</code></b> compares without converting: different types are never equal. <b>Loose equality <code>==</code></b> converts the operands first, following rules that are easy to get wrong.</p>
+<p>The rules of <code>==</code> worth knowing: <code>null == undefined</code> is true, and neither equals anything else (not even 0). If one side is a number, the other is converted to a number. Booleans are converted to numbers first. Objects are converted to primitives (via <code>valueOf</code>/<code>toString</code>).</p>
+<p>Relational comparisons (<code>&lt; &gt; &lt;= &gt;=</code>) always convert to numbers, unless both sides are strings, in which case they compare <b>character by character</b> (by Unicode code), so <code>"10" &lt; "9"</code> is true.</p>
+```run
+console.log(0 == "", 0 == "0", "" == "0");   // not transitive!
+console.log(null == undefined, null == 0, null >= 0);
+console.log(NaN == NaN, NaN === NaN);
+console.log("10" < "9", 10 < 9, "10" < 9);
+console.log(Object.is(NaN, NaN), Object.is(0, -0), 0 === -0);
+```
+<p><code>Object.is</code> is like <code>===</code> but treats <code>NaN</code> as equal to itself and <code>0</code> and <code>-0</code> as different. React uses it to decide whether state changed.</p>
+<p><b>Objects are compared by reference</b>: two objects are equal only if they are the same object in memory, never because they look alike.</p>
+```run
+const a = { x: 1 }, b = { x: 1 }, c = a;
+console.log(a == b, a === b, a === c);
+console.log([1, 2] == "1,2");   // array converts to "1,2"
+```
+```quiz
+console.log(null > 0, null == 0, null >= 0);
+@@
+- false, false, false
+- false, true, true
+* false false true
+- true false true
+why: Comparisons (> and >=) convert null to the number 0, so null >= 0 is true. But == has a special rule: null only equals undefined, so null == 0 is false.
+```
+```quiz
+console.log([] == ![]);
+@@
+* true
+- false
+- TypeError
+- undefined
+why: ![] is false (an array is truthy). Then [] == false: false becomes 0, [] becomes "" and then 0. 0 == 0 is true.
+```
+```qa
+Q: When is == acceptable?
+A: The common accepted use is <code>x == null</code>, which checks for both null and undefined in one go. Everywhere else, use === so no conversion happens.
+Q: How do you compare two objects by value?
+A: There’s no built-in deep equality. Compare the fields you care about, use a library (lodash isEqual), or for plain data, compare JSON.stringify outputs (only if key order is the same).
+Q: How do you check for NaN?
+A: <code>Number.isNaN(x)</code> or <code>Object.is(x, NaN)</code>. The old global <code>isNaN("abc")</code> converts first and returns true for non-numbers.
+```
+```pit
+Comparing strings of digits ("10" < "9" is true).
+Expecting {} === {} or [] === [] to be true.
+Using indexOf to find NaN in an array (it uses ===); use includes, which uses SameValueZero.
+```
+
+### operators | Fundamentals | Logical operators, ?? and ?. | /logical-operators, /nullish-coalescing-operator, /optional-chaining
+> || and && return one of their operands, not a boolean. ?? and ?. are the safer modern tools for missing values.
+<p><code>a || b</code> returns the <b>first truthy</b> operand (or the last one). <code>a &amp;&amp; b</code> returns the <b>first falsy</b> operand (or the last one). Both <b>short-circuit</b>: they stop evaluating as soon as the answer is known.</p>
+<p><code>a ?? b</code> (nullish coalescing) returns <code>b</code> only when <code>a</code> is <code>null</code> or <code>undefined</code>. That matters for valid falsy values like 0 and "".</p>
+```run
+const count = 0;
+console.log(count || 10);   // 10: treats 0 as missing (often a bug)
+console.log(count ?? 10);   // 0: only null/undefined are missing
+console.log("" || "default", "" ?? "default");
+console.log(1 && 2 && 3, 1 && 0 && 3, null || 0 || "");
+```
+<p><b>Optional chaining</b> <code>?.</code> stops and returns <code>undefined</code> if the value before it is null or undefined, instead of throwing. It works for properties (<code>a?.b</code>), computed keys (<code>a?.[k]</code>) and calls (<code>a.fn?.()</code>).</p>
+```run
+const user = { profile: null, greet() { return "hi"; } };
+console.log(user.profile?.name);          // undefined, no TypeError
+console.log(user.settings?.theme ?? "light");
+console.log(user.greet?.(), user.missing?.());
+```
+<p><b>Logical assignment</b>: <code>a ||= b</code>, <code>a &amp;&amp;= b</code> and <code>a ??= b</code> assign only when needed, e.g. <code>options.retries ??= 3</code>.</p>
+```quiz
+const config = { timeout: 0, name: "" };
+console.log(config.timeout || 5000, config.timeout ?? 5000, config.name?.length);
+@@
+- 0 0 0
+* 5000 0 0
+- 5000 5000 undefined
+- 0 5000 0
+why: || treats 0 as falsy and falls back to 5000. ?? only replaces null/undefined, so 0 stays. name is "" (not null), so ?. continues and .length is 0.
+```
+```qa
+Q: What’s the difference between || and ???
+A: || falls back for any falsy value (0, "", false, NaN, null, undefined). ?? falls back only for null and undefined, so it’s the right choice for numbers and strings where 0 or "" are valid.
+Q: Can you mix ?? with || or && without brackets?
+A: No. <code>a || b ?? c</code> is a syntax error on purpose; add brackets to show what you mean.
+```
+```pit
+Using || for defaults where 0, "" or false are valid values.
+Overusing ?. so that real bugs (data that should never be missing) fail silently.
+```
+
+### scope-hoisting | Fundamentals | var, let, const, hoisting and the TDZ | /var, /variables
+> let and const are block-scoped and can’t be used before their line. var is function-scoped and hoisted as undefined.
+<p>Declarations are processed before code runs (“hoisting”), but differently:</p>
+<ul><li><b>var</b>: scoped to the whole function (blocks like <code>if</code> and <code>for</code> don’t contain it), hoisted and initialised to <code>undefined</code>, can be redeclared, and at the top level becomes a property of the global object.</li>
+<li><b>let / const</b>: scoped to the nearest <code>{}</code> block. They are hoisted too, but stay uninitialised until their line runs: touching them earlier throws a ReferenceError. That gap is the <b>temporal dead zone (TDZ)</b>.</li>
+<li><b>const</b> means the <i>binding</i> can’t be reassigned. The object it points to can still change.</li>
+<li><b>Function declarations</b> are hoisted completely, so you can call them before their line. Function <i>expressions</i> follow the rules of the variable they are assigned to.</li></ul>
+```run
+console.log(a);            // undefined: var is hoisted as undefined
+var a = 1;
+console.log(hello());       // works: declarations are fully hoisted
+function hello() { return "hello"; }
+try { console.log(b); } catch (e) { console.log(e.name); }   // TDZ
+let b = 2;
+const list = [1];
+list.push(2);               // fine: const doesn't freeze the array
+console.log(list);
+```
+<h4>The classic loop question</h4>
+<p>With <code>var</code> there is one <code>i</code> for the whole loop, so every callback sees its final value. With <code>let</code>, each iteration gets a new binding.</p>
+```run
+for (var i = 0; i < 3; i++) setTimeout(() => console.log("var", i));
+for (let j = 0; j < 3; j++) setTimeout(() => console.log("let", j));
+```
+```quiz
+var x = 1;
+function f() {
+  console.log(x);
+  var x = 2;
+}
+f();
+@@
+- 1
+* undefined
+- 2
+- ReferenceError
+why: Inside f, var x is hoisted to the top of the function, shadowing the outer x. At the time of console.log it exists but is still undefined.
+```
+```quiz
+function g() {
+  console.log(typeof h, typeof k);
+  var h = () => 1;
+  function k() {}
+}
+g();
+@@
+- function function
+* undefined function
+- undefined undefined
+- ReferenceError
+why: h is a var holding an arrow function, so only the variable is hoisted (as undefined). k is a function declaration, hoisted with its body.
+```
+```qa
+Q: What is hoisting?
+A: Before running a scope, the engine registers its declarations. var is created as undefined, function declarations are created with their body, and let/const/class are created but left uninitialised (the TDZ) until their line runs.
+Q: Why prefer let and const over var?
+A: Block scoping avoids leaks out of loops and ifs, the TDZ turns use-before-declare bugs into clear errors, no accidental redeclaration, and no pollution of the global object.
+Q: Does const make an object immutable?
+A: No. It prevents reassigning the variable. Use Object.freeze for a shallow freeze of the object itself.
+```
+```pit
+Relying on var inside loops with async callbacks.
+Assuming const objects can’t change.
+Calling a function expression before the line that defines it.
+```
+
+### functions | Fundamentals | Functions: declarations, expressions and arrows | /function-basics, /function-expressions, /arrow-functions-basics
+> Functions are values. How you create one changes hoisting, this, arguments and whether it can be used with new.
+<p>Three ways to create a function, with real differences:</p>
+<ul><li><b>Declaration</b> <code>function add(a, b) {}</code>: hoisted, has its own <code>this</code> and <code>arguments</code>, can be called with <code>new</code>.</li>
+<li><b>Expression</b> <code>const add = function (a, b) {}</code>: created when that line runs. A <b>named</b> expression (<code>function fact(n) {}</code>) can refer to itself by that name, which is reliable for recursion.</li>
+<li><b>Arrow</b> <code>const add = (a, b) =&gt; a + b</code>: no own <code>this</code>, <code>arguments</code>, <code>super</code> or <code>new.target</code>; it uses those of the surrounding code. Can’t be a constructor. Ideal for callbacks.</li></ul>
+<p>Parameters can have <b>default values</b>, evaluated at call time only when the argument is <code>undefined</code> (not when it’s null). Missing arguments are <code>undefined</code>; extra ones are ignored (but available via rest parameters).</p>
+```run
+function greet(name = "guest", punct = "!") { return "Hi " + name + punct; }
+console.log(greet(), greet(undefined, "?"), greet(null));
+const square = x => x * x;
+const makeUser = (name) => ({ name });     // wrap object literals in ()
+console.log(square(4), makeUser("Asha"));
+console.log(greet.length, square.name);    // number of params before defaults, inferred name
+```
+<p>Functions are <b>first-class</b>: pass them as arguments, return them, store them in variables. A function that takes or returns another function is a <b>higher-order function</b> (map, filter, debounce).</p>
+```quiz
+function f(a, b = 2, ...rest) {}
+const g = (x) => x;
+console.log(f.length, typeof g.prototype, typeof f.prototype);
+@@
+- 3 object object
+* 1 undefined object
+- 2 undefined object
+- 1 object object
+why: length counts parameters before the first default or rest parameter, so 1. Arrow functions have no prototype property because they can’t be constructors.
+```
+```qa
+Q: When should you not use an arrow function?
+A: As an object method that needs this, as a constructor, as a prototype method, or for DOM handlers where you want this to be the element. Use them for callbacks and short helpers.
+Q: What does a function return without a return statement?
+A: undefined. Also beware of putting a newline right after return: automatic semicolon insertion makes it return undefined.
+```
+```pit
+Returning an object literal from an arrow without brackets: () => { a: 1 } returns undefined.
+Using default parameters expecting them to replace null.
+```
+
+### objects-copy | Objects | Objects, references and copying | /object, /object-copy, /keys-values-entries
+> Variables hold references to objects. Copying the variable copies the reference, not the object.
+<p>An object is a collection of key–value pairs. Keys are strings or symbols (numbers are converted to strings). Integer-like keys are iterated in ascending order first, then other string keys in insertion order.</p>
+<p>When you assign or pass an object, both names point to the <b>same object</b>. Changing it through one name is visible through the other. Functions receive references too, so a function can mutate an object you pass in.</p>
+```run
+const a = { name: "Asha", tags: ["admin"] };
+const b = a;                      // same object
+b.name = "Bilal";
+console.log(a.name);
+const shallow = { ...a };         // new outer object, same inner array
+shallow.tags.push("editor");
+console.log(a.tags);
+const deep = structuredClone(a);  // full copy
+deep.tags.push("owner");
+console.log(a.tags, deep.tags);
+```
+<h4>Copying options</h4>
+<ul><li><b>Shallow copy</b>: <code>{...obj}</code>, <code>Object.assign({}, obj)</code>, <code>[...arr]</code>, <code>arr.slice()</code>. Nested objects stay shared.</li>
+<li><b>Deep copy</b>: <code>structuredClone(obj)</code> handles nested objects, arrays, Maps, Sets, Dates and circular references, but not functions, DOM nodes or class prototypes.</li>
+<li><code>JSON.parse(JSON.stringify(obj))</code> is an older trick: it drops functions and undefined, turns Dates into strings and fails on circular references.</li></ul>
+```run
+const order = { 10: "b", 2: "a", z: 1, y: 2 };
+console.log(Object.keys(order));
+console.log(Object.entries({ x: 1, y: 2 }).map(([k, v]) => k + "=" + v).join("&"));
+console.log("x" in { x: undefined }, { x: undefined }.x === undefined);
+```
+```quiz
+function update(user) {
+  user.age = 30;
+  user = { age: 99 };
+}
+const u = { age: 20 };
+update(u);
+console.log(u.age);
+@@
+- 20
+* 30
+- 99
+- undefined
+why: The function receives a copy of the reference. Mutating through it changes the original (age 30). Reassigning the parameter only changes the local variable; the caller still points to the original.
+```
+```qa
+Q: Is JavaScript pass-by-reference?
+A: It’s pass-by-value, where the value of an object variable is a reference. So a function can mutate the object, but reassigning the parameter doesn’t affect the caller’s variable.
+Q: How would you write a deep clone?
+A: Use structuredClone. To write one: recurse over own keys, handle arrays, Dates, Maps and Sets, and keep a WeakMap of already-copied objects to support circular references.
+Q: What’s the difference between "in" and checking for undefined?
+A: "in" (or Object.hasOwn) tells you whether the key exists, even if its value is undefined. Comparing to undefined can’t tell a missing key from a key set to undefined.
+```
+```pit
+Mutating props or state objects in React instead of creating new ones.
+Assuming the spread operator makes a deep copy.
+Using JSON round-trips to clone objects with Dates, Maps or functions.
+```
+
+### this | Objects | How "this" works | /object-methods, /reference-type, /bind
+> this is decided by how a function is called, not where it’s written (except arrows).
+<p>Four rules, from highest priority to lowest:</p>
+<ol><li><b>new</b>: <code>new Fn()</code> creates a new object and sets <code>this</code> to it.</li>
+<li><b>Explicit</b>: <code>fn.call(obj)</code>, <code>fn.apply(obj)</code> or a function made with <code>fn.bind(obj)</code>.</li>
+<li><b>Implicit</b>: <code>obj.fn()</code> sets <code>this</code> to the object before the dot.</li>
+<li><b>Default</b>: a plain call <code>fn()</code> gets <code>undefined</code> in strict mode (modules and classes are always strict), or the global object in sloppy mode.</li></ol>
+<p><b>Arrow functions ignore all four</b>: they use the <code>this</code> of the code around them, fixed when they’re created.</p>
+<p>The most common bug: <b>losing this</b>. Taking a method off its object (<code>const f = obj.method</code>, or passing <code>obj.method</code> as a callback) turns it into a plain call.</p>
+```run
+"use strict";
+const counter = {
+  count: 0,
+  inc() { this.count++; return this.count; },
+};
+console.log(counter.inc());
+const inc = counter.inc;              // detached from counter
+try { inc(); } catch (e) { console.log(e.constructor.name, "- this is undefined"); }
+const bound = counter.inc.bind(counter);
+console.log(bound(), bound());
+setTimeout(() => console.log("arrow keeps it:", counter.inc()), 0);
+```
+<p>Fixes for lost <code>this</code>: wrap in an arrow (<code>() =&gt; obj.method()</code>), use <code>bind</code>, or in classes, define the method as an arrow class field (<code>handleClick = () =&gt; {}</code>).</p>
+```quiz
+"use strict";
+const team = {
+  name: "core",
+  members: ["a", "b"],
+  list() {
+    return this.members.map(function (m) { return m + "@" + (this ? this.name : "none"); });
+  },
+  list2() {
+    return this.members.map(m => m + "@" + this.name);
+  },
+};
+console.log(team.list().join(" "), "|", team.list2().join(" "));
+@@
+- a@core b@core | a@core b@core
+* a@none b@none | a@core b@core
+- a@core b@core | a@none b@none
+- TypeError
+why: The regular function passed to map is called as a plain function, so in strict mode its this is undefined. The arrow in list2 uses this from list2, which is team.
+```
+```qa
+Q: What is this inside an event listener?
+A: For a regular function, the element the listener is attached to (event.currentTarget). For an arrow function, whatever this was in the surrounding code.
+Q: What do call, apply and bind do?
+A: call(ctx, a, b) and apply(ctx, [a, b]) invoke the function immediately with the given this. bind(ctx, ...args) returns a new function with this (and optionally some arguments) permanently fixed.
+Q: Can you rebind a bound function?
+A: No. A function returned by bind ignores later bind/call/apply for this (only new can override it).
+```
+```pit
+Passing obj.method as a callback (setTimeout, event handlers, promise .then) and losing this.
+Using arrow functions as object methods and expecting this to be the object.
+```
+
+### constructor-new | Objects | Constructors and the new operator | /constructor-new
+> new does four things. Knowing them lets you write it yourself, a common interview task.
+<p>Calling <code>new F(args)</code>:</p>
+<ol><li>Creates a new empty object.</li>
+<li>Sets its prototype to <code>F.prototype</code>.</li>
+<li>Runs <code>F</code> with <code>this</code> bound to the new object.</li>
+<li>Returns the new object — unless <code>F</code> explicitly returns another <i>object</i> (returning a primitive is ignored).</li></ol>
+```run
+function User(name) {
+  this.name = name;
+}
+User.prototype.hi = function () { return "hi " + this.name; };
+
+function myNew(F, ...args) {
+  const obj = Object.create(F.prototype);          // steps 1 + 2
+  const result = F.apply(obj, args);               // step 3
+  return result !== null && (typeof result === "object" || typeof result === "function")
+    ? result : obj;                                // step 4
+}
+const u = myNew(User, "Asha");
+console.log(u.hi(), u instanceof User);
+```
+<p>Inside a function, <code>new.target</code> is the constructor when called with new, and undefined otherwise; you can use it to force <code>new</code>. Classes throw if called without new.</p>
+```quiz
+function A() { this.x = 1; return { x: 2 }; }
+function B() { this.x = 1; return 5; }
+console.log(new A().x, new B().x);
+@@
+- 1 1
+* 2 1
+- 2 5
+- 1 5
+why: Returning an object from a constructor replaces the new object. Returning a primitive (5) is ignored, so B still returns the new object with x = 1.
+```
+```qa
+Q: Implement new.
+A: Create an object with Object.create(F.prototype), call F with that object as this and the arguments, and return F’s result if it’s an object (or function), otherwise the created object.
+```
+```pit
+Calling a constructor function without new: this becomes undefined (strict) or the global object.
+```
+
+### symbols-toprimitive | Objects | Symbols and object-to-primitive conversion | /symbol, /object-toprimitive
+> Symbols are unique keys. Symbol.toPrimitive, valueOf and toString control how objects turn into strings and numbers.
+<p>A <b>symbol</b> is a unique, immutable identifier: <code>Symbol("id") !== Symbol("id")</code>. Symbol keys don’t clash with string keys, are skipped by <code>for...in</code>, <code>Object.keys</code> and JSON, so they’re good for “hidden” metadata. <code>Symbol.for("key")</code> returns a shared, global symbol.</p>
+<p><b>Well-known symbols</b> let you hook into the language: <code>Symbol.iterator</code> (for...of), <code>Symbol.asyncIterator</code>, <code>Symbol.toPrimitive</code>, <code>Symbol.hasInstance</code> (instanceof), <code>Symbol.toStringTag</code>.</p>
+<h4>Object → primitive</h4>
+<p>When an object is used where a primitive is needed, the engine picks a “hint” (<code>"string"</code>, <code>"number"</code> or <code>"default"</code>) and calls <code>obj[Symbol.toPrimitive](hint)</code> if it exists. Otherwise it tries <code>valueOf</code> then <code>toString</code> (or the reverse for the string hint).</p>
+```run
+const price = {
+  amount: 499,
+  [Symbol.toPrimitive](hint) {
+    return hint === "string" ? "₹" + this.amount : this.amount;
+  },
+};
+console.log(String(price), +price, price + 1, `${price}`);
+const id = Symbol("id");
+const user = { name: "Asha", [id]: 7 };
+console.log(Object.keys(user), JSON.stringify(user), user[id]);
+```
+```quiz
+const a = { valueOf() { return 42; }, toString() { return "A"; } };
+console.log(a + 1, `${a}`, a > 41);
+@@
+* 43 A true
+- A1 A true
+- 43 42 true
+- A1 42 false
+why: + uses the "default" hint, which prefers valueOf (42), so 43. Template literals use the "string" hint, so toString: "A". > uses the "number" hint: 42 > 41.
+```
+```qa
+Q: What are symbols used for in practice?
+A: Collision-free property keys (libraries adding metadata to objects), and well-known symbols to customise language behaviour, like making a class iterable with Symbol.iterator.
+```
+```pit
+Expecting symbol keys to show up in JSON or Object.keys (use Object.getOwnPropertySymbols or Reflect.ownKeys).
+```
+
+### memory | Objects | Garbage collection and memory leaks | /garbage-collection, /weakmap-weakset, /weakref-finalizationregistry
+> Objects stay in memory while they’re reachable. Leaks happen when you keep references you don’t need.
+<p>JavaScript frees memory automatically using <b>reachability</b>: starting from roots (global variables, the current call stack, closures in use), the garbage collector marks everything it can reach and frees the rest (<b>mark-and-sweep</b>). Circular references are fine: two objects pointing to each other are freed if nothing reaches them.</p>
+<p>Engines like V8 are <b>generational</b>: most objects die young, so new objects are collected often and cheaply, and long-lived ones are checked less often.</p>
+<h4>Common leaks</h4>
+<ul><li>Event listeners and timers never removed (they keep their callbacks and everything those close over).</li>
+<li>Caches (Maps, arrays) that only grow.</li>
+<li>Detached DOM nodes still referenced from JavaScript.</li>
+<li>Closures holding large objects longer than needed.</li>
+<li>Accidental globals (assigning to an undeclared variable in sloppy mode).</li></ul>
+<h4>Weak references</h4>
+<p><code>WeakMap</code> and <code>WeakSet</code> hold their <i>keys</i> weakly: if nothing else references the key object, the entry can disappear. They are perfect for attaching data to objects you don’t own (DOM nodes, request objects) without keeping them alive. That’s why they aren’t iterable and have no size.</p>
+```run
+const meta = new WeakMap();
+function track(el) { meta.set(el, { clicks: 0 }); }
+let node = { id: "button" };
+track(node);
+meta.get(node).clicks++;
+console.log(meta.get(node).clicks, meta.has(node));
+node = null;   // the entry is now collectable; no cleanup code needed
+```
+```qa
+Q: How do you find a memory leak in a web app?
+A: Chrome DevTools Memory tab: take heap snapshots before and after repeating an action, compare, and look for growing object counts and detached DOM trees. The Performance monitor shows JS heap and listener counts over time.
+Q: Map vs WeakMap?
+A: Map keys can be anything, are strongly held, and are iterable with a size. WeakMap keys must be objects, are weakly held, and the map isn’t iterable. Use WeakMap for per-object metadata and caches keyed by objects.
+```
+```pit
+Forgetting removeEventListener/clearInterval in components that mount and unmount.
+Unbounded in-memory caches in long-running Node servers.
+```

@@ -1,0 +1,261 @@
+### js-promise-race | JavaScript | E | -
+sig: promiseRace(items)
+> Implement <code>Promise.race</code>: settle the same way as whichever input settles first. Non-promise values count as already resolved.
+--- solution
+function promiseRace(items) {
+  return new Promise((resolve, reject) => { for (const p of items) Promise.resolve(p).then(resolve, reject); });
+}
+--- wrap
+const mk = x => !Array.isArray(x) ? x : new Promise((r, j) => setTimeout(() => x[2] ? j(new Error(x[1])) : r(x[1]), x[0]));
+try { return await impl(args[0].map(mk)); } catch (e) { return "rejected: " + e.message; }
+--- tests
+[[[40,"slow"],[10,"fast"]]] => "fast"
+[[[40,"slow"],[10,"boom",true]]] => "rejected: boom"
+[[[30,"later"],"now"]] => "now"
+--- hint
+Attach the outer resolve and reject to every input; the first one to call them wins, later calls are ignored.
+
+### js-promise-any | JavaScript | M | -
+sig: promiseAny(items)
+> Implement <code>Promise.any</code>: resolve with the first value to fulfil. If every input rejects (or the list is empty), reject with an <code>AggregateError</code> whose <code>errors</code> holds the reasons in input order.
+--- solution
+function promiseAny(items) {
+  return new Promise((resolve, reject) => {
+    const errs = []; let left = items.length;
+    if (!left) return reject(new AggregateError([], "All promises were rejected"));
+    items.forEach((p, i) => Promise.resolve(p).then(resolve, e => { errs[i] = e; if (--left === 0) reject(new AggregateError(errs, "All promises were rejected")); }));
+  });
+}
+--- wrap
+const mk = x => !Array.isArray(x) ? x : new Promise((r, j) => setTimeout(() => x[2] ? j(new Error(x[1])) : r(x[1]), x[0]));
+try { return await impl(args[0].map(mk)); } catch (e) { return [e instanceof AggregateError, (e.errors || []).map(x => x.message)]; }
+--- tests
+[[[10,"a",true],[30,"b"],[20,"c"]]] => "c"
+[[[30,"x",true],[10,"y",true]]] => [true,["x","y"]]
+[[]] => [true,[]]
+--- hint
+Resolve on the first success. Count failures and store each reason at its own index; when all have failed, reject with new AggregateError(reasons).
+
+### js-promisify | JavaScript | M | -
+sig: promisify(fn)
+> Turn a callback-style function, whose last argument is <code>(err, value) =&gt; …</code>, into one that returns a promise. Keep the caller’s <code>this</code>.
+--- solution
+function promisify(fn) {
+  return function (...args) {
+    return new Promise((resolve, reject) => fn.call(this, ...args, (err, val) => err ? reject(err) : resolve(val)));
+  };
+}
+--- wrap
+const add = (a, b, cb) => setTimeout(() => a < 0 ? cb(new Error("negative")) : cb(null, a + b), 5);
+const obj = { base: 100, get(x, cb) { cb(null, this.base + x); } };
+const pAdd = impl(add); obj.pget = impl(obj.get);
+let r1; try { r1 = await pAdd(args[0], args[1]); } catch (e) { r1 = "rejected: " + e.message; }
+return [r1, await obj.pget(1)];
+--- tests
+[2,3] => [5,101]
+[-1,3] => ["rejected: negative",101]
+--- hint
+Return a function that wraps the call in new Promise and appends a callback that rejects on err and resolves otherwise. Use a normal function (not an arrow) so this is passed along.
+
+### js-promise-timeout | JavaScript | E | -
+sig: withTimeout(promise, ms)
+> Return a promise that settles like <code>promise</code>, but rejects with <code>new Error("Timeout")</code> if that takes longer than <code>ms</code>.
+--- solution
+function withTimeout(promise, ms) {
+  let t;
+  const timer = new Promise((_, reject) => { t = setTimeout(() => reject(new Error("Timeout")), ms); });
+  return Promise.race([promise, timer]).finally(() => clearTimeout(t));
+}
+--- wrap
+const [delay, ms, fail] = args;
+const p = new Promise((r, j) => setTimeout(() => fail ? j(new Error("boom")) : r("done"), delay));
+try { return await impl(p, ms); } catch (e) { return "rejected: " + e.message; }
+--- tests
+[10,50,false] => "done"
+[60,20,false] => "rejected: Timeout"
+[10,50,true] => "rejected: boom"
+--- hint
+Race the promise against a timer promise that rejects after ms. Clear the timer once either settles.
+
+### js-compose | JavaScript | E | -
+sig: compose(...fns)
+> Return a function that applies the given functions right to left: <code>compose(f, g, h)(x)</code> is <code>f(g(h(x)))</code>. The rightmost may take several arguments; with no functions, return the first argument.
+--- solution
+function compose(...fns) {
+  return (...args) => {
+    if (!fns.length) return args[0];
+    let v = fns[fns.length - 1](...args);
+    for (let i = fns.length - 2; i >= 0; i--) v = fns[i](v);
+    return v;
+  };
+}
+--- wrap
+const inc = x => x + 1, dbl = x => x * 2, add = (a, b) => a + b;
+return [impl(inc, dbl)(args[0]), impl(dbl, inc)(args[0]), impl(inc, add)(args[0], 10), impl()(args[0])];
+--- tests
+[5] => [11,12,16,5]
+[0] => [1,2,11,0]
+--- hint
+Call the last function with all the arguments, then feed the result through the others from right to left (reduceRight works).
+
+### js-set | JavaScript | M | -
+sig: set(obj, path, value)
+> Set a nested value like lodash’s <code>_.set</code>. <code>path</code> is a string such as <code>"a.b[0].c"</code> or an array of keys. Missing parts are created: an array when the next key is a whole number, otherwise an object. Return <code>obj</code>.
+--- solution
+function set(obj, path, value) {
+  const keys = Array.isArray(path) ? path : path.replace(/\[(\w+)\]/g, ".$1").split(".").filter(Boolean);
+  let cur = obj;
+  keys.forEach((k, i) => {
+    if (i === keys.length - 1) { cur[k] = value; return; }
+    if (cur[k] == null || typeof cur[k] !== "object") cur[k] = /^\d+$/.test(keys[i + 1]) ? [] : {};
+    cur = cur[k];
+  });
+  return obj;
+}
+--- wrap
+return args[0].map(([o, p, v]) => impl(o, p, v));
+--- tests
+[[[{},"a.b.c",1],[{"a":{"x":2}},"a.y",3],[{},"list[1].name","z"],[{},["k","0"],true]]] => [{"a":{"b":{"c":1}}},{"a":{"x":2,"y":3}},{"list":[null,{"name":"z"}]},{"k":[true]}]
+[[[{"a":5},"a.b",1]]] => [{"a":{"b":1}}]
+--- hint
+Turn the path into a list of keys (replace [n] with .n), walk down creating {} or [] as needed, and assign at the last key.
+
+### js-deep-merge | JavaScript | M | -
+sig: deepMerge(target, source)
+> Return a new object merging <code>source</code> into <code>target</code>: plain objects merge recursively; anything else (including arrays) from <code>source</code> replaces the target’s value. Don’t change either input.
+--- solution
+function deepMerge(a, b) {
+  const plain = v => v !== null && typeof v === "object" && !Array.isArray(v);
+  if (!plain(a) || !plain(b)) return b;
+  const out = { ...a };
+  for (const k of Object.keys(b)) out[k] = plain(a[k]) && plain(b[k]) ? deepMerge(a[k], b[k]) : b[k];
+  return out;
+}
+--- wrap
+const [a, b] = args; const before = JSON.stringify([a, b]); const r = impl(a, b);
+return [r, JSON.stringify([a, b]) === before];
+--- tests
+[{"a":1,"b":{"x":1,"y":2}},{"b":{"y":3,"z":4},"c":5}] => [{"a":1,"b":{"x":1,"y":3,"z":4},"c":5},true]
+[{"list":[1,2],"o":{"k":1}},{"list":[3],"o":null}] => [{"list":[3],"o":null},true]
+--- hint
+Copy the target with spread, then for each source key recurse only when both sides are plain objects; otherwise take the source value.
+
+### js-unique-by | JavaScript | E | -
+sig: uniqueBy(arr, keyFn)
+> Return the items with duplicates removed, keeping the first item for each key that <code>keyFn(item)</code> returns, in the original order.
+--- solution
+function uniqueBy(arr, keyFn) {
+  const seen = new Set();
+  return arr.filter(x => { const k = keyFn(x); if (seen.has(k)) return false; seen.add(k); return true; });
+}
+--- wrap
+return [impl(args[0], x => x.id), impl(args[0], x => x.tag).map(x => x.id)];
+--- tests
+[[{"id":1,"tag":"a"},{"id":2,"tag":"b"},{"id":1,"tag":"c"},{"id":3,"tag":"a"}]] => [[{"id":1,"tag":"a"},{"id":2,"tag":"b"},{"id":3,"tag":"a"}],[1,2,1]]
+[[]] => [[],[]]
+--- hint
+Filter with a Set of keys you’ve already seen.
+
+### js-camel-case | JavaScript | E | -
+sig: camelCase(str)
+> Convert words separated by spaces, hyphens or underscores to camelCase: <code>"hello big-world_now"</code> → <code>"helloBigWorldNow"</code>. The first word is lower case; later words start with a capital and the rest lower case.
+--- solution
+function camelCase(str) {
+  const w = str.split(/[\s_-]+/).filter(Boolean).map(x => x.toLowerCase());
+  return w.map((x, i) => i ? x[0].toUpperCase() + x.slice(1) : x).join("");
+}
+--- tests
+["hello big-world_now"] => "helloBigWorldNow"
+["  Foo   BAR "] => "fooBar"
+["single"] => "single"
+[""] => ""
+--- hint
+Split on runs of separators, drop empty pieces, lower-case everything, then capitalise every word after the first.
+
+### js-array-reduce | JavaScript | M | -
+sig: myReduce(arr, fn, initial)
+> Implement <code>Array.prototype.reduce</code> as a function. If no <code>initial</code> is passed, start from the first item; on an empty array with no initial value, throw a <code>TypeError</code>. Skip holes.
+--- solution
+function myReduce(arr, fn, ...init) {
+  let i = 0, acc;
+  if (init.length) acc = init[0];
+  else { while (i < arr.length && !(i in arr)) i++; if (i >= arr.length) throw new TypeError("Reduce of empty array with no initial value"); acc = arr[i++]; }
+  for (; i < arr.length; i++) if (i in arr) acc = fn(acc, arr[i], i, arr);
+  return acc;
+}
+--- wrap
+const a = args[0]; let err; try { impl([], (x, y) => x + y); } catch (e) { err = e instanceof TypeError; }
+return [impl(a, (s, x) => s + x, 0), impl(a, (s, x, i) => s + "" + x + i, ""), a.length ? impl(a, (m, x) => Math.max(m, x)) : null, impl([, 2, , 4], (s, x) => s + x), impl([5], (s, x) => s + x, undefined) !== 5, err];
+--- tests
+[[3,1,4]] => [8,"301142",4,6,true,true]
+[[]] => [0,"",null,6,true,true]
+--- hint
+Use rest parameters (or arguments.length) to tell “no initial value” apart from initial = undefined, then loop with “i in arr” to skip holes.
+
+### js-infinite-sum | JavaScript | M | -
+sig: sum(a)
+> Make <code>sum(1)(2)(3)()</code> return 6: each call with a number returns a function that takes the next number, and calling with no argument returns the total.
+--- solution
+function sum(a) {
+  return function next(b) { if (b === undefined) return a; return sum(a + b); };
+}
+--- wrap
+const s = impl(args[0]); const f = s(2);
+return [impl(1)(2)(3)(), impl(args[0])(), f(10)(), f(20)()];
+--- tests
+[5] => [6,5,17,27]
+[0] => [6,0,12,22]
+--- hint
+sum(a) returns a function. Called with b, it returns sum(a + b); called with nothing, it returns a. Each call creates a fresh closure, so branches don’t affect each other.
+
+### js-json-stringify | JavaScript | H | -
+sig: stringify(value)
+> Implement <code>JSON.stringify(value)</code> without using it: strings (escape <code>"</code>, <code>\</code> and control characters), finite numbers (others become <code>null</code>), booleans, null, arrays and plain objects. In objects skip keys whose value is undefined or a function; in arrays those become <code>null</code>. Dates use <code>toJSON()</code>.
+--- solution
+function stringify(v) {
+  if (v && typeof v.toJSON === "function") v = v.toJSON();
+  if (v === null) return "null";
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "null";
+  if (typeof v === "boolean") return String(v);
+  if (typeof v === "string") return '"' + v.replace(/[\\"\u0000-\u001f]/g, c => ({ '"': '\\"', "\\": "\\\\", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t" })[c] || "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + '"';
+  if (v === undefined || typeof v === "function") return undefined;
+  if (Array.isArray(v)) return "[" + v.map(x => { const s = stringify(x); return s === undefined ? "null" : s; }).join(",") + "]";
+  const parts = [];
+  for (const k of Object.keys(v)) { const s = stringify(v[k]); if (s !== undefined) parts.push(stringify(k) + ":" + s); }
+  return "{" + parts.join(",") + "}";
+}
+--- wrap
+const cases = [args[0], { u: undefined, f() {}, n: NaN, i: -Infinity, d: new Date(0), arr: [undefined, () => 1, 1] }, 'q"\\\n\t\u0001x', [], {}, null, -0, 1e21, undefined];
+return cases.map(c => { const got = impl(c), want = JSON.stringify(c); return got === want ? "ok" : "got " + got + " want " + want; });
+--- tests
+[{"a":[1,"two",{"b":null}],"c":true,"d":-3.5}] => ["ok","ok","ok","ok","ok","ok","ok","ok","ok"]
+[[{"nested":{"deep":["x"]}},"é",0]] => ["ok","ok","ok","ok","ok","ok","ok","ok","ok"]
+--- hint
+Recurse by type. Strings need escaping. Remember the special cases: NaN and Infinity become null, and undefined or a function is dropped in objects but becomes null in arrays.
+
+### js-dedupe-requests | JavaScript | M | -
+sig: dedupe(fn)
+> Wrap an async <code>fn(key)</code> so that calls with the same key made while a request for that key is still pending share that one promise. Once it settles (success or failure), the next call starts a new request.
+--- solution
+function dedupe(fn) {
+  const pending = new Map();
+  return key => {
+    if (pending.has(key)) return pending.get(key);
+    const p = Promise.resolve().then(() => fn(key)).finally(() => pending.delete(key));
+    pending.set(key, p);
+    return p;
+  };
+}
+--- wrap
+const calls = {}; const fn = async k => { calls[k] = (calls[k] || 0) + 1; await new Promise(r => setTimeout(r, 20)); if (k === "bad") throw new Error("bad"); return k + calls[k]; };
+const d = impl(fn);
+const first = await Promise.all([d("a"), d("a"), d("b")]);
+const second = await d("a");
+const e1 = d("bad").catch(e => e.message), e2 = d("bad").catch(e => e.message); const errs = await Promise.all([e1, e2]);
+const after = await d("bad").catch(e => e.message);
+return [first, second, errs, after, calls];
+--- tests
+[0] => [["a1","a1","b1"],"a2",["bad","bad"],"bad",{"a":2,"b":1,"bad":2}]
+[1] => [["a1","a1","b1"],"a2",["bad","bad"],"bad",{"a":2,"b":1,"bad":2}]
+--- hint
+Keep a Map from key to the pending promise. Return it if present; otherwise start the call, store it, and delete the entry in finally().

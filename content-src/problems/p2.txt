@@ -1,0 +1,598 @@
+### reverse-list | Linked list | E | reverse-linked-list
+sig: reverseList(head)
+in: list
+out: list
+> Reverse a singly linked list and return the new head. Nodes are <code>ListNode</code> objects with <code>val</code> and <code>next</code>; tests show lists as arrays.
+--- solution
+function reverseList(head) {
+  let prev = null;
+  while (head) { const next = head.next; head.next = prev; prev = head; head = next; }
+  return prev;
+}
+--- tests
+[[1,2,3,4,5]] => [5,4,3,2,1]
+[[1,2]] => [2,1]
+[[]] => []
+--- gen
+return [[Array.from({length:50000},(_,i)=>i)]];
+--- hint
+Walk the list keeping prev; point each node back at prev before moving on. Save next first.
+
+### merge-two-lists | Linked list | E | merge-two-sorted-lists
+sig: mergeTwoLists(l1, l2)
+in: list, list
+out: list
+> Merge two sorted linked lists into one sorted list by splicing their nodes together.
+--- solution
+function mergeTwoLists(a, b) {
+  const dummy = new ListNode(0); let t = dummy;
+  while (a && b) { if (a.val <= b.val) { t.next = a; a = a.next; } else { t.next = b; b = b.next; } t = t.next; }
+  t.next = a || b;
+  return dummy.next;
+}
+--- tests
+[[1,2,4],[1,3,4]] => [1,1,2,3,4,4]
+[[],[]] => []
+[[],[0]] => [0]
+--- hint
+A dummy head avoids special cases: repeatedly attach the smaller front node, then append whatever remains.
+
+### list-cycle | Linked list | E | linked-list-cycle
+sig: hasCycle(head)
+> The test builds a linked list from <code>values</code> and links the tail to index <code>pos</code> (−1 means no cycle), then calls <code>hasCycle(head)</code>. Implement <code>hasCycle</code> with O(1) memory.
+--- starter
+function hasCycle(head) {
+  // return true if the list has a cycle
+}
+--- solution
+function hasCycle(head) {
+  let slow = head, fast = head;
+  while (fast && fast.next) { slow = slow.next; fast = fast.next.next; if (slow === fast) return true; }
+  return false;
+}
+--- wrap
+const [vals, pos] = args; const head = H.toList(vals);
+if (pos >= 0) { let tail = head, target = head; while (tail.next) tail = tail.next; for (let i = 0; i < pos; i++) target = target.next; tail.next = target; }
+return impl(head);
+--- tests
+[[3,2,0,-4],1] => true
+[[1,2],0] => true
+[[1],-1] => false
+--- hint
+Floyd’s tortoise and hare: a fast pointer (2 steps) meets a slow pointer (1 step) only if there’s a cycle.
+
+### remove-nth | Linked list | M | remove-nth-node-from-end-of-list
+sig: removeNthFromEnd(head, n)
+in: list, any
+out: list
+> Remove the n-th node from the end of the list and return the head, in one pass.
+--- solution
+function removeNthFromEnd(head, n) {
+  const dummy = new ListNode(0, head); let fast = dummy, slow = dummy;
+  for (let i = 0; i <= n; i++) fast = fast.next;
+  while (fast) { fast = fast.next; slow = slow.next; }
+  slow.next = slow.next.next;
+  return dummy.next;
+}
+--- tests
+[[1,2,3,4,5],2] => [1,2,3,5]
+[[1],1] => []
+[[1,2],1] => [1]
+--- hint
+Move a fast pointer n + 1 steps ahead of a slow one (both from a dummy). When fast reaches the end, slow is just before the node to remove.
+
+### reorder-list | Linked list | M | reorder-list
+sig: reorderList(head)
+in: list
+out: list
+> Reorder L0→L1→…→Ln into L0→Ln→L1→Ln−1→… and return the head.
+--- solution
+function reorderList(head) {
+  if (!head) return head;
+  let slow = head, fast = head;
+  while (fast.next && fast.next.next) { slow = slow.next; fast = fast.next.next; }
+  let prev = null, cur = slow.next; slow.next = null;
+  while (cur) { const n = cur.next; cur.next = prev; prev = cur; cur = n; }
+  let a = head, b = prev;
+  while (b) { const an = a.next, bn = b.next; a.next = b; b.next = an; a = an; b = bn; }
+  return head;
+}
+--- tests
+[[1,2,3,4]] => [1,4,2,3]
+[[1,2,3,4,5]] => [1,5,2,4,3]
+[[1]] => [1]
+--- hint
+Find the middle, reverse the second half, then weave the two halves together.
+
+### merge-k-lists | Linked list | H | merge-k-sorted-lists
+sig: mergeKLists(lists)
+> Merge an array of k sorted linked lists into one sorted linked list and return its head. Tests show each list as an array.
+--- solution
+function mergeKLists(lists) {
+  const merge = (a, b) => {
+    const d = new ListNode(0); let t = d;
+    while (a && b) { if (a.val <= b.val) { t.next = a; a = a.next; } else { t.next = b; b = b.next; } t = t.next; }
+    t.next = a || b; return d.next;
+  };
+  if (!lists.length) return null;
+  while (lists.length > 1) {
+    const next = [];
+    for (let i = 0; i < lists.length; i += 2) next.push(i + 1 < lists.length ? merge(lists[i], lists[i + 1]) : lists[i]);
+    lists = next;
+  }
+  return lists[0];
+}
+--- wrap
+return H.fromList(impl(args[0].map(a => H.toList(a))));
+--- tests
+[[[1,4,5],[1,3,4],[2,6]]] => [1,1,2,3,4,4,5,6]
+[[]] => []
+[[[]]] => []
+--- gen
+const ls=Array.from({length:500},()=>Array.from({length:100},()=>rnd(100000)).sort((a,b)=>a-b));return [[ls]];
+--- hint
+Merge lists in pairs, like merge sort, for O(N log k). A min-heap holding the head of each list also works.
+
+### invert-tree | Trees | E | invert-binary-tree
+sig: invertTree(root)
+in: tree
+out: tree
+> Mirror the binary tree (swap every node’s left and right child) and return its root. Trees are written in level order with <code>null</code> for missing children.
+--- solution
+function invertTree(root) {
+  if (!root) return null;
+  [root.left, root.right] = [invertTree(root.right), invertTree(root.left)];
+  return root;
+}
+--- tests
+[[4,2,7,1,3,6,9]] => [4,7,2,9,6,3,1]
+[[2,1,3]] => [2,3,1]
+[[]] => []
+--- hint
+Recursively invert both subtrees, then swap them.
+
+### max-depth | Trees | E | maximum-depth-of-binary-tree
+sig: maxDepth(root)
+in: tree
+> Return the number of nodes on the longest path from the root down to a leaf.
+--- solution
+function maxDepth(root) { return root ? 1 + Math.max(maxDepth(root.left), maxDepth(root.right)) : 0; }
+--- tests
+[[3,9,20,null,null,15,7]] => 3
+[[1,null,2]] => 2
+[[]] => 0
+--- hint
+Depth of a node = 1 + the larger depth of its children; an empty tree has depth 0.
+
+### same-tree | Trees | E | same-tree
+sig: isSameTree(p, q)
+in: tree, tree
+> Return whether two binary trees have the same shape and values.
+--- solution
+function isSameTree(p, q) {
+  if (!p || !q) return p === q;
+  return p.val === q.val && isSameTree(p.left, q.left) && isSameTree(p.right, q.right);
+}
+--- tests
+[[1,2,3],[1,2,3]] => true
+[[1,2],[1,null,2]] => false
+[[1,2,1],[1,1,2]] => false
+--- hint
+Both empty → same. One empty → different. Otherwise compare values and recurse on both sides.
+
+### level-order | Trees | M | binary-tree-level-order-traversal
+sig: levelOrder(root)
+in: tree
+> Return node values level by level, left to right, as an array of arrays.
+--- solution
+function levelOrder(root) {
+  const out = []; let q = root ? [root] : [];
+  while (q.length) { out.push(q.map(n => n.val)); q = q.flatMap(n => [n.left, n.right].filter(Boolean)); }
+  return out;
+}
+--- tests
+[[3,9,20,null,null,15,7]] => [[3],[9,20],[15,7]]
+[[1]] => [[1]]
+[[]] => []
+--- hint
+Breadth-first search, processing one whole level (the current queue) at a time.
+
+### validate-bst | Trees | M | validate-binary-search-tree
+sig: isValidBST(root)
+in: tree
+> Return whether the tree is a valid binary search tree: every left subtree holds strictly smaller values and every right subtree strictly larger ones.
+--- solution
+function isValidBST(root, lo = -Infinity, hi = Infinity) {
+  if (!root) return true;
+  if (root.val <= lo || root.val >= hi) return false;
+  return isValidBST(root.left, lo, root.val) && isValidBST(root.right, root.val, hi);
+}
+--- tests
+[[2,1,3]] => true
+[[5,1,4,null,null,3,6]] => false
+[[5,4,6,null,null,3,7]] => false
+--- hint
+Pass down the allowed (low, high) range. Comparing only with the direct parent misses deeper violations.
+
+### kth-smallest-bst | Trees | M | kth-smallest-element-in-a-bst
+sig: kthSmallest(root, k)
+in: tree, any
+> Return the k-th smallest value (1-indexed) in a binary search tree.
+--- solution
+function kthSmallest(root, k) {
+  const st = []; let n = root;
+  while (n || st.length) {
+    while (n) { st.push(n); n = n.left; }
+    n = st.pop();
+    if (--k === 0) return n.val;
+    n = n.right;
+  }
+}
+--- tests
+[[3,1,4,null,2],1] => 1
+[[5,3,6,2,4,null,null,1],3] => 3
+[[2,1,3],3] => 3
+--- hint
+In-order traversal of a BST visits values in sorted order; stop at the k-th visit.
+
+### lca-bst | Trees | M | lowest-common-ancestor-of-a-binary-search-tree
+sig: lowestCommonAncestor(root, p, q)
+in: tree, any, any
+> In a binary search tree, return the <b>value</b> of the lowest node that has both values <code>p</code> and <code>q</code> as descendants (a node counts as its own descendant).
+--- solution
+function lowestCommonAncestor(root, p, q) {
+  while (root) {
+    if (p < root.val && q < root.val) root = root.left;
+    else if (p > root.val && q > root.val) root = root.right;
+    else return root.val;
+  }
+}
+--- tests
+[[6,2,8,0,4,7,9,null,null,3,5],2,8] => 6
+[[6,2,8,0,4,7,9,null,null,3,5],2,4] => 2
+[[2,1],2,1] => 2
+--- hint
+If both values are smaller go left, both larger go right; otherwise this node is where they split.
+
+### diameter-tree | Trees | E | diameter-of-binary-tree
+sig: diameterOfBinaryTree(root)
+in: tree
+> Return the number of edges on the longest path between any two nodes.
+--- solution
+function diameterOfBinaryTree(root) {
+  let best = 0;
+  const h = n => { if (!n) return 0; const l = h(n.left), r = h(n.right); best = Math.max(best, l + r); return 1 + Math.max(l, r); };
+  h(root);
+  return best;
+}
+--- tests
+[[1,2,3,4,5]] => 3
+[[1,2]] => 1
+[[1]] => 0
+--- hint
+For each node, the longest path through it is height(left) + height(right). Compute heights once and track the best.
+
+### right-side-view | Trees | M | binary-tree-right-side-view
+sig: rightSideView(root)
+in: tree
+> Return the values you would see looking at the tree from the right side, top to bottom.
+--- solution
+function rightSideView(root) {
+  const out = []; let q = root ? [root] : [];
+  while (q.length) { out.push(q[q.length - 1].val); q = q.flatMap(n => [n.left, n.right].filter(Boolean)); }
+  return out;
+}
+--- tests
+[[1,2,3,null,5,null,4]] => [1,3,4]
+[[1,null,3]] => [1,3]
+[[]] => []
+--- hint
+Level-order traversal; keep the last node of each level.
+
+### max-path-sum | Trees | H | binary-tree-maximum-path-sum
+sig: maxPathSum(root)
+in: tree
+> A path is any sequence of connected nodes (each used once, not necessarily through the root). Return the largest possible sum of a path.
+--- solution
+function maxPathSum(root) {
+  let best = -Infinity;
+  const gain = n => { if (!n) return 0; const l = Math.max(0, gain(n.left)), r = Math.max(0, gain(n.right)); best = Math.max(best, n.val + l + r); return n.val + Math.max(l, r); };
+  gain(root);
+  return best;
+}
+--- tests
+[[1,2,3]] => 6
+[[-10,9,20,null,null,15,7]] => 42
+[[-3]] => -3
+--- hint
+For each node, the best path bending at it is val + max(0, left gain) + max(0, right gain). Return only one side upward.
+
+### kth-largest | Heap | M | kth-largest-element-in-an-array
+sig: findKthLargest(nums, k)
+> Return the k-th largest element (not k-th distinct). Try to beat O(n log n) sorting.
+--- solution
+function findKthLargest(nums, k) {
+  const a = [...nums], target = a.length - k;
+  let lo = 0, hi = a.length - 1;
+  while (true) {
+    const p = a[(lo + hi) >> 1]; let i = lo, j = hi;
+    while (i <= j) { while (a[i] < p) i++; while (a[j] > p) j--; if (i <= j) { [a[i], a[j]] = [a[j], a[i]]; i++; j--; } }
+    if (target <= j) hi = j; else if (target >= i) lo = i; else return a[target];
+  }
+}
+--- tests
+[[3,2,1,5,6,4],2] => 5
+[[3,2,3,1,2,4,5,5,6],4] => 4
+[[1],1] => 1
+--- gen
+return [[Array.from({length:100000},()=>rnd(1000000)),500]];
+--- hint
+Keep a min-heap of size k (O(n log k)), or use quickselect (average O(n)).
+
+### last-stone | Heap | E | last-stone-weight
+sig: lastStoneWeight(stones)
+> Repeatedly smash the two heaviest stones: equal ones both vanish, otherwise the difference remains. Return the last stone’s weight, or 0.
+--- solution
+function lastStoneWeight(stones) {
+  const s = [...stones];
+  while (s.length > 1) { s.sort((a, b) => a - b); const y = s.pop(), x = s.pop(); if (y !== x) s.push(y - x); }
+  return s[0] || 0;
+}
+--- tests
+[[2,7,4,1,8,1]] => 1
+[[1]] => 1
+[[3,3]] => 0
+--- hint
+A max-heap gives the two heaviest stones in O(log n) each round.
+
+### k-closest | Heap | M | k-closest-points-to-origin
+sig: kClosest(points, k)
+cmp: unordered
+> Return the k points closest to (0, 0), in any order. The answer is unique.
+--- solution
+function kClosest(points, k) {
+  return [...points].sort((a, b) => (a[0] ** 2 + a[1] ** 2) - (b[0] ** 2 + b[1] ** 2)).slice(0, k);
+}
+--- tests
+[[[1,3],[-2,2]],1] => [[-2,2]]
+[[[3,3],[5,-1],[-2,4]],2] => [[3,3],[-2,4]]
+[[[0,1],[1,0]],2] => [[0,1],[1,0]]
+--- hint
+Compare squared distances (no square root needed). A max-heap of size k avoids sorting everything.
+
+### task-scheduler | Heap | M | task-scheduler
+sig: leastInterval(tasks, n)
+> Each task takes one time unit and the same task needs <code>n</code> idle units before it runs again. Return the minimum total time.
+--- solution
+function leastInterval(tasks, n) {
+  const c = {}; for (const t of tasks) c[t] = (c[t] || 0) + 1;
+  const counts = Object.values(c), max = Math.max(...counts), maxCount = counts.filter(x => x === max).length;
+  return Math.max(tasks.length, (max - 1) * (n + 1) + maxCount);
+}
+--- tests
+[["A","A","A","B","B","B"],2] => 8
+[["A","C","A","B","D","B"],1] => 6
+[["A","A","A","B","B","B"],0] => 6
+--- hint
+The most frequent task forms (max − 1) blocks of length n + 1, plus one slot per task sharing that max count. You can never beat the number of tasks.
+
+### subsets | Backtracking | M | subsets
+sig: subsets(nums)
+cmp: nested
+> Return all subsets (the power set) of distinct integers, in any order.
+--- solution
+function subsets(nums) {
+  const out = [[]];
+  for (const n of nums) { const len = out.length; for (let i = 0; i < len; i++) out.push([...out[i], n]); }
+  return out;
+}
+--- tests
+[[1,2,3]] => [[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]
+[[0]] => [[],[0]]
+--- hint
+Each element is either in or out. Build iteratively: for every existing subset, add a copy that includes the new number.
+
+### combination-sum | Backtracking | M | combination-sum
+sig: combinationSum(candidates, target)
+cmp: nested
+> Return all unique combinations of candidates (each usable any number of times) that sum to <code>target</code>.
+--- solution
+function combinationSum(cands, target) {
+  const out = [], path = [];
+  const go = (i, left) => {
+    if (left === 0) { out.push([...path]); return; }
+    for (let j = i; j < cands.length; j++) if (cands[j] <= left) { path.push(cands[j]); go(j, left - cands[j]); path.pop(); }
+  };
+  go(0, target);
+  return out;
+}
+--- tests
+[[2,3,6,7],7] => [[2,2,3],[7]]
+[[2,3,5],8] => [[2,2,2,2],[2,3,3],[3,5]]
+[[2],1] => []
+--- hint
+Backtrack from index i, allowing the same index again; starting from i (not 0) prevents permutations of the same combination.
+
+### permutations | Backtracking | M | permutations
+sig: permute(nums)
+cmp: unordered
+> Return all orderings of distinct integers, in any order.
+--- solution
+function permute(nums) {
+  const out = [];
+  const go = (path, rest) => { if (!rest.length) out.push(path); rest.forEach((n, i) => go([...path, n], rest.filter((_, j) => j !== i))); };
+  go([], nums);
+  return out;
+}
+--- tests
+[[1,2,3]] => [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]
+[[0,1]] => [[0,1],[1,0]]
+[[1]] => [[1]]
+--- hint
+Choose each unused number for the next position, recurse, then undo the choice.
+
+### word-search | Backtracking | M | word-search
+sig: exist(board, word)
+> Can <code>word</code> be traced on the grid by moving up, down, left or right, without reusing a cell?
+--- solution
+function exist(board, word) {
+  const R = board.length, C = board[0].length;
+  const dfs = (r, c, i) => {
+    if (i === word.length) return true;
+    if (r < 0 || c < 0 || r >= R || c >= C || board[r][c] !== word[i]) return false;
+    const t = board[r][c]; board[r][c] = '#';
+    const ok = dfs(r + 1, c, i + 1) || dfs(r - 1, c, i + 1) || dfs(r, c + 1, i + 1) || dfs(r, c - 1, i + 1);
+    board[r][c] = t;
+    return ok;
+  };
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (dfs(r, c, 0)) return true;
+  return false;
+}
+--- tests
+[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]],"ABCCED"] => true
+[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]],"SEE"] => true
+[[["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]],"ABCB"] => false
+--- hint
+DFS from every cell; mark a cell as used while it’s on the current path and restore it when backtracking.
+
+### n-queens | Backtracking | H | n-queens-ii
+sig: totalNQueens(n)
+> Return how many ways n queens can be placed on an n×n board so that none attack each other.
+--- solution
+function totalNQueens(n) {
+  let count = 0;
+  const cols = new Set(), d1 = new Set(), d2 = new Set();
+  const go = r => {
+    if (r === n) { count++; return; }
+    for (let c = 0; c < n; c++) {
+      if (cols.has(c) || d1.has(r - c) || d2.has(r + c)) continue;
+      cols.add(c); d1.add(r - c); d2.add(r + c);
+      go(r + 1);
+      cols.delete(c); d1.delete(r - c); d2.delete(r + c);
+    }
+  };
+  go(0);
+  return count;
+}
+--- tests
+[4] => 2
+[1] => 1
+[8] => 92
+--- hint
+Place one queen per row. Track used columns and both diagonals (r − c and r + c) in sets.
+
+### generate-parens | Backtracking | M | generate-parentheses
+sig: generateParenthesis(n)
+cmp: unordered
+> Return every well-formed string of n pairs of parentheses.
+--- solution
+function generateParenthesis(n) {
+  const out = [];
+  const go = (s, open, close) => {
+    if (s.length === 2 * n) { out.push(s); return; }
+    if (open < n) go(s + "(", open + 1, close);
+    if (close < open) go(s + ")", open, close + 1);
+  };
+  go("", 0, 0);
+  return out;
+}
+--- tests
+[3] => ["((()))","(()())","(())()","()(())","()()()"]
+[1] => ["()"]
+--- hint
+Add "(" while you have some left; add ")" only when it would close an open one.
+
+### min-stack | Design | M | min-stack
+sig: MinStack()
+cls: true
+> Design a stack that supports <code>push(x)</code>, <code>pop()</code>, <code>top()</code> and <code>getMin()</code>, all in O(1). Tests list operations; the first creates the object.
+--- starter
+class MinStack {
+  constructor() {}
+  push(x) {}
+  pop() {}
+  top() {}
+  getMin() {}
+}
+--- solution
+class MinStack {
+  constructor() { this.s = []; this.m = []; }
+  push(x) { this.s.push(x); this.m.push(this.m.length ? Math.min(x, this.m[this.m.length - 1]) : x); }
+  pop() { this.s.pop(); this.m.pop(); }
+  top() { return this.s[this.s.length - 1]; }
+  getMin() { return this.m[this.m.length - 1]; }
+}
+--- tests
+[[["MinStack"],["push",-2],["push",0],["push",-3],["getMin"],["pop"],["top"],["getMin"]]] => [null,null,null,null,-3,null,0,-2]
+[[["MinStack"],["push",1],["getMin"],["push",1],["pop"],["getMin"]]] => [null,null,1,null,null,1]
+--- hint
+Keep a second stack where each entry is the minimum at that depth.
+
+### lru-cache | Design | M | lru-cache
+sig: LRUCache(capacity)
+cls: true
+> Design a cache with <code>get(key)</code> (return −1 if missing) and <code>put(key, value)</code>, both O(1). When full, evict the least recently used key.
+--- starter
+class LRUCache {
+  constructor(capacity) {}
+  get(key) {}
+  put(key, value) {}
+}
+--- solution
+class LRUCache {
+  constructor(capacity) { this.cap = capacity; this.m = new Map(); }
+  get(key) { if (!this.m.has(key)) return -1; const v = this.m.get(key); this.m.delete(key); this.m.set(key, v); return v; }
+  put(key, value) { this.m.delete(key); this.m.set(key, value); if (this.m.size > this.cap) this.m.delete(this.m.keys().next().value); }
+}
+--- tests
+[[["LRUCache",2],["put",1,1],["put",2,2],["get",1],["put",3,3],["get",2],["put",4,4],["get",1],["get",3],["get",4]]] => [null,null,null,1,null,-1,null,-1,3,4]
+[[["LRUCache",1],["put",2,1],["get",2],["put",3,2],["get",2],["get",3]]] => [null,null,1,null,-1,2]
+--- hint
+A JS Map keeps insertion order: delete and re-insert on access, and evict map.keys().next(). In Java, use a HashMap plus a doubly linked list (or LinkedHashMap).
+
+### trie | Design | M | implement-trie-prefix-tree
+sig: Trie()
+cls: true
+> Implement a prefix tree with <code>insert(word)</code>, <code>search(word)</code> (exact word) and <code>startsWith(prefix)</code>.
+--- starter
+class Trie {
+  constructor() {}
+  insert(word) {}
+  search(word) {}
+  startsWith(prefix) {}
+}
+--- solution
+class Trie {
+  constructor() { this.root = {}; }
+  insert(w) { let n = this.root; for (const c of w) n = n[c] ??= {}; n.end = true; }
+  walk(w) { let n = this.root; for (const c of w) { n = n[c]; if (!n) return null; } return n; }
+  search(w) { return !!this.walk(w)?.end; }
+  startsWith(p) { return !!this.walk(p); }
+}
+--- tests
+[[["Trie"],["insert","apple"],["search","apple"],["search","app"],["startsWith","app"],["insert","app"],["search","app"]]] => [null,null,true,false,true,null,true]
+[[["Trie"],["insert","a"],["search","a"],["startsWith","b"]]] => [null,null,true,false]
+--- hint
+Each node maps a character to a child node; mark nodes where a word ends.
+
+### median-finder | Design | H | find-median-from-data-stream
+sig: MedianFinder()
+cls: true
+> Design <code>addNum(num)</code> and <code>findMedian()</code> for a stream of numbers.
+--- starter
+class MedianFinder {
+  constructor() {}
+  addNum(num) {}
+  findMedian() {}
+}
+--- solution
+class MedianFinder {
+  constructor() { this.a = []; }
+  addNum(x) { let lo = 0, hi = this.a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (this.a[m] < x) lo = m + 1; else hi = m; } this.a.splice(lo, 0, x); }
+  findMedian() { const a = this.a, n = a.length; return n % 2 ? a[n >> 1] : (a[n / 2 - 1] + a[n / 2]) / 2; }
+}
+--- tests
+[[["MedianFinder"],["addNum",1],["addNum",2],["findMedian"],["addNum",3],["findMedian"]]] => [null,null,null,1.5,null,2]
+[[["MedianFinder"],["addNum",5],["findMedian"]]] => [null,null,5]
+--- hint
+The optimal design keeps two heaps: a max-heap for the lower half and a min-heap for the upper half, balanced in size.

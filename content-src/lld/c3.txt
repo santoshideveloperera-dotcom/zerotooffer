@@ -1,0 +1,899 @@
+@@@ strategy.before.ts
+function pay(method: string, amount: number) {
+  if (method === "card") { /* 3-D Secure, card fee 2% ... */ }
+  else if (method === "upi") { /* collect request ... */ }
+  else if (method === "wallet") { /* check balance ... */ }
+  // a new method means editing (and re-testing) this function again
+}
+@@@ strategy.ts
+// The family of interchangeable algorithms
+interface PaymentStrategy {
+  name: string;
+  fee(amount: number): number;
+  pay(amount: number): string;
+}
+
+class CardPayment implements PaymentStrategy {
+  name = "Card";
+  fee(amount: number) { return Math.round(amount * 0.02); }
+  pay(amount: number) { return "Charged card ₹" + (amount + this.fee(amount)); }
+}
+class UpiPayment implements PaymentStrategy {
+  constructor(private vpa: string) {}
+  name = "UPI";
+  fee() { return 0; }
+  pay(amount: number) { return "Sent collect request ₹" + amount + " to " + this.vpa; }
+}
+class WalletPayment implements PaymentStrategy {
+  constructor(private balance: number) {}
+  name = "Wallet";
+  fee() { return 0; }
+  pay(amount: number) {
+    if (amount > this.balance) return "Wallet balance too low";
+    this.balance -= amount;
+    return "Paid from wallet, ₹" + this.balance + " left";
+  }
+}
+
+// The context: uses a strategy, doesn't care which one
+class Checkout {
+  constructor(private strategy: PaymentStrategy) {}
+  setStrategy(s: PaymentStrategy) { this.strategy = s; }   // swap at runtime
+  complete(amount: number) { return this.strategy.name + ": " + this.strategy.pay(amount); }
+}
+
+const checkout = new Checkout(new CardPayment());
+console.log(checkout.complete(1000));
+checkout.setStrategy(new UpiPayment("nd@okbank"));
+console.log(checkout.complete(1000));
+checkout.setStrategy(new WalletPayment(500));
+console.log(checkout.complete(1000));
+@@@ strategy.java
+// The family of interchangeable algorithms
+interface PaymentStrategy {
+  String name();
+  String pay(int amount);
+}
+
+class CardPayment implements PaymentStrategy {
+  public String name() { return "Card"; }
+  public String pay(int amount) { return "Charged card ₹" + (amount + Math.round(amount * 0.02)); }
+}
+class UpiPayment implements PaymentStrategy {
+  private final String vpa;
+  UpiPayment(String vpa) { this.vpa = vpa; }
+  public String name() { return "UPI"; }
+  public String pay(int amount) { return "Sent collect request ₹" + amount + " to " + vpa; }
+}
+class WalletPayment implements PaymentStrategy {
+  private int balance;
+  WalletPayment(int balance) { this.balance = balance; }
+  public String name() { return "Wallet"; }
+  public String pay(int amount) {
+    if (amount > balance) return "Wallet balance too low";
+    balance -= amount;
+    return "Paid from wallet, ₹" + balance + " left";
+  }
+}
+
+// The context: uses a strategy, doesn't care which one
+class Checkout {
+  private PaymentStrategy strategy;
+  Checkout(PaymentStrategy s) { strategy = s; }
+  void setStrategy(PaymentStrategy s) { strategy = s; }   // swap at runtime
+  String complete(int amount) { return strategy.name() + ": " + strategy.pay(amount); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    Checkout checkout = new Checkout(new CardPayment());
+    System.out.println(checkout.complete(1000));
+    checkout.setStrategy(new UpiPayment("nd@okbank"));
+    System.out.println(checkout.complete(1000));
+    checkout.setStrategy(new WalletPayment(500));
+    System.out.println(checkout.complete(1000));
+  }
+}
+@@@ observer.before.ts
+class Order {
+  markShipped() {
+    this.status = "SHIPPED";
+    emailService.send(this);   // Order now knows about every interested party,
+    smsService.send(this);     // and must be edited each time a new one appears
+    analytics.track(this);
+  }
+}
+@@@ observer.ts
+type OrderEvent = { orderId: string; status: string };
+interface Observer { update(e: OrderEvent): void; }
+
+// The subject keeps a list of observers and notifies them; it knows nothing else about them
+class OrderTracker {
+  private observers = new Set<Observer>();
+  subscribe(o: Observer) { this.observers.add(o); return () => this.observers.delete(o); }
+  setStatus(orderId: string, status: string) {
+    const e = { orderId, status };
+    this.observers.forEach(o => o.update(e));   // push the change to everyone
+  }
+}
+
+class EmailAlert implements Observer {
+  update(e: OrderEvent) { console.log("Email: order " + e.orderId + " is " + e.status); }
+}
+class SmsAlert implements Observer {
+  update(e: OrderEvent) { if (e.status === "OUT_FOR_DELIVERY") console.log("SMS: arriving today"); }
+}
+class Analytics implements Observer {
+  events: string[] = [];
+  update(e: OrderEvent) { this.events.push(e.status); }
+}
+
+const tracker = new OrderTracker();
+const analytics = new Analytics();
+tracker.subscribe(new EmailAlert());
+const unsubscribeSms = tracker.subscribe(new SmsAlert());
+tracker.subscribe(analytics);
+
+tracker.setStatus("A42", "SHIPPED");
+tracker.setStatus("A42", "OUT_FOR_DELIVERY");
+unsubscribeSms();
+tracker.setStatus("A42", "DELIVERED");
+console.log("Analytics saw:", analytics.events.join(" > "));
+@@@ observer.java
+import java.util.*;
+
+record OrderEvent(String orderId, String status) {}
+interface Observer { void update(OrderEvent e); }
+
+// The subject keeps a list of observers and notifies them; it knows nothing else about them
+class OrderTracker {
+  private final Set<Observer> observers = new LinkedHashSet<>();
+  Runnable subscribe(Observer o) { observers.add(o); return () -> observers.remove(o); }
+  void setStatus(String orderId, String status) {
+    OrderEvent e = new OrderEvent(orderId, status);
+    observers.forEach(o -> o.update(e));   // push the change to everyone
+  }
+}
+
+class EmailAlert implements Observer {
+  public void update(OrderEvent e) { System.out.println("Email: order " + e.orderId() + " is " + e.status()); }
+}
+class SmsAlert implements Observer {
+  public void update(OrderEvent e) { if (e.status().equals("OUT_FOR_DELIVERY")) System.out.println("SMS: arriving today"); }
+}
+class Analytics implements Observer {
+  final List<String> events = new ArrayList<>();
+  public void update(OrderEvent e) { events.add(e.status()); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    OrderTracker tracker = new OrderTracker();
+    Analytics analytics = new Analytics();
+    tracker.subscribe(new EmailAlert());
+    Runnable unsubscribeSms = tracker.subscribe(new SmsAlert());
+    tracker.subscribe(analytics);
+
+    tracker.setStatus("A42", "SHIPPED");
+    tracker.setStatus("A42", "OUT_FOR_DELIVERY");
+    unsubscribeSms.run();
+    tracker.setStatus("A42", "DELIVERED");
+    System.out.println("Analytics saw: " + String.join(" > ", analytics.events));
+  }
+}
+@@@ state.before.ts
+class VendingMachine {
+  state = "IDLE";
+  insertCoin() {
+    if (this.state === "IDLE") this.state = "HAS_COIN";
+    else if (this.state === "HAS_COIN") console.log("Already has a coin");
+    else if (this.state === "SOLD_OUT") console.log("Sold out, returning coin");
+  } // ...the same if/else chain repeated in every method
+}
+@@@ state.ts
+// Each state is an object that decides what each action means RIGHT NOW
+interface State {
+  insertCoin(m: VendingMachine): string;
+  pressButton(m: VendingMachine): string;
+}
+
+class Idle implements State {
+  insertCoin(m: VendingMachine) { m.setState(new HasCoin()); return "Coin accepted"; }
+  pressButton() { return "Insert a coin first"; }
+}
+
+class HasCoin implements State {
+  insertCoin() { return "Already have a coin"; }
+  pressButton(m: VendingMachine) {
+    m.stock--;
+    m.setState(m.stock > 0 ? new Idle() : new SoldOut());   // the state picks the next state
+    return "Here is your snack";
+  }
+}
+
+class SoldOut implements State {
+  insertCoin() { return "Sold out, coin returned"; }
+  pressButton() { return "Sold out"; }
+}
+
+// The context delegates every action to its current state object
+class VendingMachine {
+  private state: State;
+  constructor(public stock: number) { this.state = stock > 0 ? new Idle() : new SoldOut(); }
+  setState(s: State) { this.state = s; }
+  stateName() { return this.state.constructor.name; }
+  insertCoin() { return this.state.insertCoin(this); }
+  pressButton() { return this.state.pressButton(this); }
+}
+
+const vm = new VendingMachine(1);
+console.log(vm.pressButton(), "|", vm.stateName());
+console.log(vm.insertCoin(), "|", vm.stateName());
+console.log(vm.pressButton(), "|", vm.stateName());
+console.log(vm.insertCoin(), "|", vm.stateName());
+@@@ state.java
+// Each state is an object that decides what each action means RIGHT NOW
+interface State {
+  String insertCoin(VendingMachine m);
+  String pressButton(VendingMachine m);
+}
+
+class Idle implements State {
+  public String insertCoin(VendingMachine m) { m.setState(new HasCoin()); return "Coin accepted"; }
+  public String pressButton(VendingMachine m) { return "Insert a coin first"; }
+}
+
+class HasCoin implements State {
+  public String insertCoin(VendingMachine m) { return "Already have a coin"; }
+  public String pressButton(VendingMachine m) {
+    m.stock--;
+    m.setState(m.stock > 0 ? new Idle() : new SoldOut());   // the state picks the next state
+    return "Here is your snack";
+  }
+}
+
+class SoldOut implements State {
+  public String insertCoin(VendingMachine m) { return "Sold out, coin returned"; }
+  public String pressButton(VendingMachine m) { return "Sold out"; }
+}
+
+// The context delegates every action to its current state object
+class VendingMachine {
+  private State state;
+  int stock;
+  VendingMachine(int stock) { this.stock = stock; state = stock > 0 ? new Idle() : new SoldOut(); }
+  void setState(State s) { state = s; }
+  String stateName() { return state.getClass().getSimpleName(); }
+  String insertCoin() { return state.insertCoin(this); }
+  String pressButton() { return state.pressButton(this); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    VendingMachine vm = new VendingMachine(1);
+    System.out.println(vm.pressButton() + " | " + vm.stateName());
+    System.out.println(vm.insertCoin() + " | " + vm.stateName());
+    System.out.println(vm.pressButton() + " | " + vm.stateName());
+    System.out.println(vm.insertCoin() + " | " + vm.stateName());
+  }
+}
+@@@ command.before.ts
+// Buttons call the editor directly, so there's nothing to record, queue or undo
+boldButton.onclick = () => editor.text = "**" + editor.text + "**";
+@@@ command.ts
+class Editor { text = ""; }
+
+// A request wrapped up as an object: it can be stored, queued, logged and undone
+interface Command {
+  execute(): void;
+  undo(): void;
+}
+
+class TypeCommand implements Command {
+  constructor(private ed: Editor, private chars: string) {}
+  execute() { this.ed.text += this.chars; }
+  undo() { this.ed.text = this.ed.text.slice(0, -this.chars.length); }
+}
+
+class UpperCaseCommand implements Command {
+  private before = "";
+  constructor(private ed: Editor) {}
+  execute() { this.before = this.ed.text; this.ed.text = this.ed.text.toUpperCase(); }
+  undo() { this.ed.text = this.before; }
+}
+
+// The invoker runs commands and keeps history; it never knows what they do
+class CommandManager {
+  private history: Command[] = [];
+  private redoStack: Command[] = [];
+  run(c: Command) { c.execute(); this.history.push(c); this.redoStack = []; }
+  undo() { const c = this.history.pop(); if (c) { c.undo(); this.redoStack.push(c); } }
+  redo() { const c = this.redoStack.pop(); if (c) { c.execute(); this.history.push(c); } }
+}
+
+const ed = new Editor(), mgr = new CommandManager();
+mgr.run(new TypeCommand(ed, "hello"));
+mgr.run(new TypeCommand(ed, " world"));
+mgr.run(new UpperCaseCommand(ed));
+console.log(ed.text);   // HELLO WORLD
+mgr.undo(); console.log(ed.text);   // hello world
+mgr.undo(); console.log(ed.text);   // hello
+mgr.redo(); console.log(ed.text);   // hello world
+@@@ command.java
+import java.util.*;
+
+class Editor { String text = ""; }
+
+// A request wrapped up as an object: it can be stored, queued, logged and undone
+interface Command {
+  void execute();
+  void undo();
+}
+
+class TypeCommand implements Command {
+  private final Editor ed; private final String chars;
+  TypeCommand(Editor ed, String chars) { this.ed = ed; this.chars = chars; }
+  public void execute() { ed.text += chars; }
+  public void undo() { ed.text = ed.text.substring(0, ed.text.length() - chars.length()); }
+}
+
+class UpperCaseCommand implements Command {
+  private final Editor ed; private String before = "";
+  UpperCaseCommand(Editor ed) { this.ed = ed; }
+  public void execute() { before = ed.text; ed.text = ed.text.toUpperCase(); }
+  public void undo() { ed.text = before; }
+}
+
+// The invoker runs commands and keeps history; it never knows what they do
+class CommandManager {
+  private final Deque<Command> history = new ArrayDeque<>(), redoStack = new ArrayDeque<>();
+  void run(Command c) { c.execute(); history.push(c); redoStack.clear(); }
+  void undo() { Command c = history.poll(); if (c != null) { c.undo(); redoStack.push(c); } }
+  void redo() { Command c = redoStack.poll(); if (c != null) { c.execute(); history.push(c); } }
+}
+
+class Main {
+  public static void main(String[] args) {
+    Editor ed = new Editor(); CommandManager mgr = new CommandManager();
+    mgr.run(new TypeCommand(ed, "hello"));
+    mgr.run(new TypeCommand(ed, " world"));
+    mgr.run(new UpperCaseCommand(ed));
+    System.out.println(ed.text);   // HELLO WORLD
+    mgr.undo(); System.out.println(ed.text);   // hello world
+    mgr.undo(); System.out.println(ed.text);   // hello
+    mgr.redo(); System.out.println(ed.text);   // hello world
+  }
+}
+@@@ chain.before.ts
+function handle(req: Req) {
+  if (!req.token) return 401;
+  if (tooManyRequests(req.ip)) return 429;
+  if (!validBody(req.body)) return 400;
+  return createOrder(req); // every new check edits this one function, in a fixed order
+}
+@@@ chain.ts
+type Req = { user?: string; ip: string; body?: { qty: number } };
+
+// Each handler either handles the request or passes it to the next one
+abstract class Handler {
+  private next: Handler | null = null;
+  setNext(h: Handler): Handler { this.next = h; return h; }   // returns h so links chain
+  handle(req: Req): string {
+    return this.next ? this.next.handle(req) : "200 OK: order created";
+  }
+}
+
+class AuthHandler extends Handler {
+  handle(req: Req) { return req.user ? super.handle(req) : "401 Unauthorized"; }
+}
+
+class RateLimitHandler extends Handler {
+  private hits = new Map<string, number>();
+  handle(req: Req) {
+    const n = (this.hits.get(req.ip) ?? 0) + 1;
+    this.hits.set(req.ip, n);
+    return n > 2 ? "429 Too Many Requests" : super.handle(req);
+  }
+}
+
+class ValidationHandler extends Handler {
+  handle(req: Req) { return req.body && req.body.qty > 0 ? super.handle(req) : "400 Bad Request"; }
+}
+
+// Build the pipeline; reorder or add links without touching the others
+const pipeline = new AuthHandler();
+pipeline.setNext(new RateLimitHandler()).setNext(new ValidationHandler());
+
+console.log(pipeline.handle({ ip: "1.1.1.1" }));
+console.log(pipeline.handle({ user: "nd", ip: "2.2.2.2", body: { qty: 0 } }));
+console.log(pipeline.handle({ user: "nd", ip: "2.2.2.2", body: { qty: 1 } }));
+console.log(pipeline.handle({ user: "nd", ip: "2.2.2.2", body: { qty: 1 } }));
+// Express/Koa middleware: app.use(auth); app.use(rateLimit); each calls next()
+@@@ chain.java
+import java.util.*;
+
+record Req(String user, String ip, Integer qty) {}
+
+// Each handler either handles the request or passes it to the next one
+abstract class Handler {
+  private Handler next;
+  Handler setNext(Handler h) { next = h; return h; }   // returns h so links chain
+  String handle(Req req) { return next != null ? next.handle(req) : "200 OK: order created"; }
+}
+
+class AuthHandler extends Handler {
+  String handle(Req req) { return req.user() != null ? super.handle(req) : "401 Unauthorized"; }
+}
+
+class RateLimitHandler extends Handler {
+  private final Map<String, Integer> hits = new HashMap<>();
+  String handle(Req req) {
+    int n = hits.merge(req.ip(), 1, Integer::sum);
+    return n > 2 ? "429 Too Many Requests" : super.handle(req);
+  }
+}
+
+class ValidationHandler extends Handler {
+  String handle(Req req) { return req.qty() != null && req.qty() > 0 ? super.handle(req) : "400 Bad Request"; }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // Build the pipeline; reorder or add links without touching the others
+    Handler pipeline = new AuthHandler();
+    pipeline.setNext(new RateLimitHandler()).setNext(new ValidationHandler());
+
+    System.out.println(pipeline.handle(new Req(null, "1.1.1.1", null)));
+    System.out.println(pipeline.handle(new Req("nd", "2.2.2.2", 0)));
+    System.out.println(pipeline.handle(new Req("nd", "2.2.2.2", 1)));
+    System.out.println(pipeline.handle(new Req("nd", "2.2.2.2", 1)));
+    // Same idea: servlet Filters and Spring Security's filter chain
+  }
+}
+@@@ template.before.ts
+class CsvReport { run() { const rows = db.query(); const clean = rows.filter(Boolean); return toCsv(clean); } }
+class PdfReport { run() { const rows = db.query(); const clean = rows.filter(Boolean); return toPdf(clean); } }
+// same steps copied into every report; a fix must be made in each copy
+@@@ template.ts
+type Row = { name: string; amount: number };
+
+abstract class ReportExporter {
+  // The template method: the fixed skeleton of the algorithm. Subclasses can't reorder it.
+  export(): string {
+    const rows = this.load();
+    const clean = rows.filter(r => r.amount > 0);   // shared step, written once
+    return this.header() + "\n" + this.format(clean) + this.footer(clean);
+  }
+
+  protected load(): Row[] {                            // default step
+    return [{ name: "Pune", amount: 1200 }, { name: "Test", amount: 0 }, { name: "Delhi", amount: 800 }];
+  }
+  protected abstract header(): string;                 // steps subclasses MUST provide
+  protected abstract format(rows: Row[]): string;
+  protected footer(_rows: Row[]): string { return ""; }   // a "hook": optional to override
+}
+
+class CsvExporter extends ReportExporter {
+  protected header() { return "name,amount"; }
+  protected format(rows: Row[]) { return rows.map(r => r.name + "," + r.amount).join("\n"); }
+}
+
+class TextExporter extends ReportExporter {
+  protected header() { return "SALES REPORT"; }
+  protected format(rows: Row[]) { return rows.map(r => "- " + r.name + ": ₹" + r.amount).join("\n"); }
+  protected footer(rows: Row[]) { return "\nTotal: ₹" + rows.reduce((s, r) => s + r.amount, 0); }
+}
+
+console.log(new CsvExporter().export());
+console.log(new TextExporter().export());
+@@@ template.java
+import java.util.*;
+import java.util.stream.*;
+
+record Row(String name, int amount) {}
+
+abstract class ReportExporter {
+  // The template method: the fixed skeleton. final = subclasses can't reorder it.
+  final String export() {
+    List<Row> rows = load();
+    List<Row> clean = rows.stream().filter(r -> r.amount() > 0).toList();   // shared step, written once
+    return header() + "\n" + format(clean) + footer(clean);
+  }
+
+  protected List<Row> load() {                         // default step
+    return List.of(new Row("Pune", 1200), new Row("Test", 0), new Row("Delhi", 800));
+  }
+  protected abstract String header();                  // steps subclasses MUST provide
+  protected abstract String format(List<Row> rows);
+  protected String footer(List<Row> rows) { return ""; }   // a "hook": optional to override
+}
+
+class CsvExporter extends ReportExporter {
+  protected String header() { return "name,amount"; }
+  protected String format(List<Row> rows) {
+    return rows.stream().map(r -> r.name() + "," + r.amount()).collect(Collectors.joining("\n"));
+  }
+}
+
+class TextExporter extends ReportExporter {
+  protected String header() { return "SALES REPORT"; }
+  protected String format(List<Row> rows) {
+    return rows.stream().map(r -> "- " + r.name() + ": ₹" + r.amount()).collect(Collectors.joining("\n"));
+  }
+  protected String footer(List<Row> rows) { return "\nTotal: ₹" + rows.stream().mapToInt(Row::amount).sum(); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    System.out.println(new CsvExporter().export());
+    System.out.println(new TextExporter().export());
+  }
+}
+@@@ iterator.before.ts
+// Callers reach into the playlist's internals and depend on how it's stored
+for (let i = 0; i < playlist.songs.length; i++) { /* breaks if songs becomes a linked list */ }
+@@@ iterator.ts
+// The collection hides how songs are stored and exposes ways to walk them
+class Playlist implements Iterable<string> {
+  private songs: string[] = [];
+  add(...s: string[]) { this.songs.push(...s); return this; }
+
+  // default iterator: in order. Makes `for...of` and spread work.
+  *[Symbol.iterator](): Iterator<string> {
+    for (const s of this.songs) yield s;
+  }
+
+  // a second traversal strategy, without exposing the array
+  *shuffled(seed = 7): Generator<string> {
+    const idx = this.songs.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) {
+      seed = (seed * 9301 + 49297) % 233280;               // tiny deterministic random
+      const j = seed % (i + 1);
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    for (const i of idx) yield this.songs[i];
+  }
+}
+
+const p = new Playlist().add("Kesariya", "Tum Hi Ho", "Ilahi", "Agar Tum Saath Ho");
+for (const song of p) console.log("play:", song);
+console.log("shuffle:", [...p.shuffled()].join(", "));
+// Iterators are lazy: they produce one item at a time, so they work for huge or endless data
+@@@ iterator.java
+import java.util.*;
+
+// The collection hides how songs are stored and exposes ways to walk them
+class Playlist implements Iterable<String> {
+  private final List<String> songs = new ArrayList<>();
+  Playlist add(String... s) { songs.addAll(List.of(s)); return this; }
+
+  // default iterator: in order. Makes for-each work.
+  public Iterator<String> iterator() {
+    return new Iterator<>() {
+      private int i = 0;                     // the cursor lives in the iterator, not the list
+      public boolean hasNext() { return i < songs.size(); }
+      public String next() {
+        if (!hasNext()) throw new NoSuchElementException();
+        return songs.get(i++);
+      }
+    };
+  }
+
+  // a second traversal strategy, without exposing the list
+  Iterator<String> shuffled(int seed) {
+    List<Integer> idx = new ArrayList<>();
+    for (int i = 0; i < songs.size(); i++) idx.add(i);
+    for (int i = idx.size() - 1; i > 0; i--) {
+      seed = (seed * 9301 + 49297) % 233280;               // tiny deterministic random
+      Collections.swap(idx, i, seed % (i + 1));
+    }
+    return idx.stream().map(songs::get).iterator();
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+    Playlist p = new Playlist().add("Kesariya", "Tum Hi Ho", "Ilahi", "Agar Tum Saath Ho");
+    for (String song : p) System.out.println("play: " + song);
+    Iterator<String> it = p.shuffled(7);
+    List<String> order = new ArrayList<>();
+    while (it.hasNext()) order.add(it.next());
+    System.out.println("shuffle: " + String.join(", ", order));
+  }
+}
+@@@ mediator.before.ts
+// Every user holds references to every other user: n x n connections
+alice.friends = [bob, carol]; bob.friends = [alice, carol]; carol.friends = [alice, bob];
+alice.sendTo(bob, "hi"); alice.sendTo(carol, "hi"); // and who checks mutes and bans?
+@@@ mediator.ts
+// Users talk only to the mediator, never directly to each other
+class ChatRoom {
+  private users = new Map<string, User>();
+  private muted = new Set<string>();
+
+  join(u: User) { this.users.set(u.name, u); u.room = this; }
+  mute(name: string) { this.muted.add(name); }
+
+  // all the coordination rules live in ONE place
+  send(from: User, text: string, to?: string) {
+    if (this.muted.has(from.name)) return from.receive("system", "You are muted");
+    const targets = to ? [this.users.get(to)] : [...this.users.values()];
+    targets.forEach(u => { if (u && u !== from) u.receive(from.name, text); });
+  }
+}
+
+class User {
+  room?: ChatRoom;
+  inbox: string[] = [];
+  constructor(readonly name: string) {}
+  say(text: string, to?: string) { this.room?.send(this, text, to); }
+  receive(from: string, text: string) { this.inbox.push(from + ": " + text); }
+}
+
+const room = new ChatRoom();
+const [asha, bilal, chen] = ["Asha", "Bilal", "Chen"].map(n => new User(n));
+[asha, bilal, chen].forEach(u => room.join(u));
+
+asha.say("Standup in 5");
+bilal.say("Ok, joining", "Asha");      // private message, routed by the room
+room.mute("Chen");
+chen.say("spam spam");
+console.log("Asha:", asha.inbox);
+console.log("Chen:", chen.inbox);
+@@@ mediator.java
+import java.util.*;
+
+// Users talk only to the mediator, never directly to each other
+class ChatRoom {
+  private final Map<String, User> users = new LinkedHashMap<>();
+  private final Set<String> muted = new HashSet<>();
+
+  void join(User u) { users.put(u.name, u); u.room = this; }
+  void mute(String name) { muted.add(name); }
+
+  // all the coordination rules live in ONE place
+  void send(User from, String text, String to) {
+    if (muted.contains(from.name)) { from.receive("system", "You are muted"); return; }
+    Collection<User> targets = to != null ? List.of(users.get(to)) : users.values();
+    for (User u : targets) if (u != from) u.receive(from.name, text);
+  }
+}
+
+class User {
+  final String name; ChatRoom room;
+  final List<String> inbox = new ArrayList<>();
+  User(String name) { this.name = name; }
+  void say(String text) { room.send(this, text, null); }
+  void say(String text, String to) { room.send(this, text, to); }
+  void receive(String from, String text) { inbox.add(from + ": " + text); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    ChatRoom room = new ChatRoom();
+    User asha = new User("Asha"), bilal = new User("Bilal"), chen = new User("Chen");
+    for (User u : List.of(asha, bilal, chen)) room.join(u);
+
+    asha.say("Standup in 5");
+    bilal.say("Ok, joining", "Asha");      // private message, routed by the room
+    room.mute("Chen");
+    chen.say("spam spam");
+    System.out.println("Asha: " + asha.inbox);
+    System.out.println("Chen: " + chen.inbox);
+  }
+}
+@@@ memento.before.ts
+// To undo, outside code copies the editor's private fields, so encapsulation is broken
+const backup = { text: editor.text, cursor: editor.cursor, selection: editor["_selection"] };
+@@@ memento.ts
+// The memento: an opaque, read-only snapshot
+class EditorSnapshot {
+  constructor(readonly text: string, readonly cursor: number, readonly at: string) {}
+}
+
+// The originator creates and restores snapshots of ITS OWN state
+class TextEditor {
+  private text = "";
+  private cursor = 0;
+  type(s: string) { this.text += s; this.cursor = this.text.length; }
+  save(label: string) { return new EditorSnapshot(this.text, this.cursor, label); }
+  restore(m: EditorSnapshot) { this.text = m.text; this.cursor = m.cursor; }
+  show() { return '"' + this.text + '" cursor=' + this.cursor; }
+}
+
+// The caretaker stores snapshots but never looks inside them
+class EditorHistory {
+  private stack: EditorSnapshot[] = [];
+  push(m: EditorSnapshot) { this.stack.push(m); }
+  pop() { return this.stack.pop(); }
+  labels() { return this.stack.map(m => m.at); }
+}
+
+const editor = new TextEditor(), saves = new EditorHistory();
+editor.type("Dear team,");
+saves.push(editor.save("greeting"));
+editor.type(" the release is delayed");
+saves.push(editor.save("draft 1"));
+editor.type(" FOREVER!!!");
+console.log(editor.show());
+editor.restore(saves.pop()!);
+console.log(editor.show(), "| saved:", saves.labels());
+@@@ memento.java
+import java.util.*;
+
+// The memento: an opaque, read-only snapshot
+record EditorSnapshot(String text, int cursor, String label) {}
+
+// The originator creates and restores snapshots of ITS OWN state
+class TextEditor {
+  private String text = "";
+  private int cursor = 0;
+  void type(String s) { text += s; cursor = text.length(); }
+  EditorSnapshot save(String label) { return new EditorSnapshot(text, cursor, label); }
+  void restore(EditorSnapshot m) { text = m.text(); cursor = m.cursor(); }
+  String show() { return "\"" + text + "\" cursor=" + cursor; }
+}
+
+// The caretaker stores snapshots but never looks inside them
+class EditorHistory {
+  private final Deque<EditorSnapshot> stack = new ArrayDeque<>();
+  void push(EditorSnapshot m) { stack.push(m); }
+  EditorSnapshot pop() { return stack.pop(); }
+  int size() { return stack.size(); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    TextEditor editor = new TextEditor(); EditorHistory saves = new EditorHistory();
+    editor.type("Dear team,");
+    saves.push(editor.save("greeting"));
+    editor.type(" the release is delayed");
+    saves.push(editor.save("draft 1"));
+    editor.type(" FOREVER!!!");
+    System.out.println(editor.show());
+    editor.restore(saves.pop());
+    System.out.println(editor.show() + " | saved: " + saves.size());
+  }
+}
+@@@ visitor.before.ts
+// Every new operation (tax, shipping, export...) is another method added to EVERY item class
+class Book { price = 500; tax() { return 0; } shipping() { return 40; } toXml() { /* ... */ } }
+class Phone { price = 20000; tax() { return this.price * 0.18; } shipping() { return 0; } toXml() { /* ... */ } }
+@@@ visitor.ts
+// Element classes stay small and stable: they only "accept" a visitor
+interface CartItem { accept<R>(v: Visitor<R>): R; }
+
+class Book implements CartItem {
+  constructor(readonly title: string, readonly price: number) {}
+  accept<R>(v: Visitor<R>) { return v.visitBook(this); }      // double dispatch
+}
+class Phone implements CartItem {
+  constructor(readonly model: string, readonly price: number) {}
+  accept<R>(v: Visitor<R>) { return v.visitPhone(this); }
+}
+
+// Each NEW OPERATION is one new visitor class
+interface Visitor<R> {
+  visitBook(b: Book): R;
+  visitPhone(p: Phone): R;
+}
+
+class GstVisitor implements Visitor<number> {
+  visitBook() { return 0; }                                  // books: 0% GST
+  visitPhone(p: Phone) { return Math.round(p.price * 0.18); }   // phones: 18%
+}
+
+class ShippingVisitor implements Visitor<number> {
+  visitBook() { return 40; }
+  visitPhone(p: Phone) { return p.price > 10000 ? 0 : 99; }
+}
+
+const cart: CartItem[] = [new Book("Clean Code", 500), new Phone("Pixel", 30000)];
+const sum = (v: Visitor<number>) => cart.reduce((s, item) => s + item.accept(v), 0);
+console.log("GST:", sum(new GstVisitor()));
+console.log("Shipping:", sum(new ShippingVisitor()));
+@@@ visitor.java
+import java.util.*;
+
+// Element classes stay small and stable: they only "accept" a visitor
+interface CartItem { <R> R accept(Visitor<R> v); }
+
+record Book(String title, int price) implements CartItem {
+  public <R> R accept(Visitor<R> v) { return v.visitBook(this); }     // double dispatch
+}
+record Phone(String model, int price) implements CartItem {
+  public <R> R accept(Visitor<R> v) { return v.visitPhone(this); }
+}
+
+// Each NEW OPERATION is one new visitor class
+interface Visitor<R> {
+  R visitBook(Book b);
+  R visitPhone(Phone p);
+}
+
+class GstVisitor implements Visitor<Integer> {
+  public Integer visitBook(Book b) { return 0; }                          // books: 0% GST
+  public Integer visitPhone(Phone p) { return (int) Math.round(p.price() * 0.18); }   // phones: 18%
+}
+
+class ShippingVisitor implements Visitor<Integer> {
+  public Integer visitBook(Book b) { return 40; }
+  public Integer visitPhone(Phone p) { return p.price() > 10000 ? 0 : 99; }
+}
+
+class Main {
+  static int sum(List<CartItem> cart, Visitor<Integer> v) {
+    return cart.stream().mapToInt(i -> i.accept(v)).sum();
+  }
+  public static void main(String[] args) {
+    List<CartItem> cart = List.of(new Book("Clean Code", 500), new Phone("Pixel", 30000));
+    System.out.println("GST: " + sum(cart, new GstVisitor()));
+    System.out.println("Shipping: " + sum(cart, new ShippingVisitor()));
+    // Modern Java alternative: sealed interfaces + switch pattern matching
+  }
+}
+@@@ interpreter.before.ts
+// Hard-coded rules: every new rule means a code change and a deploy
+if (cart.total > 1000 && user.city === "Pune") discount = 100;
+@@@ interpreter.ts
+// A tiny rule language: each grammar rule becomes a class with interpret()
+type Ctx = Record<string, number | string>;
+interface Expr { interpret(ctx: Ctx): boolean | number | string; }
+
+class Num implements Expr { constructor(private v: number) {} interpret() { return this.v; } }
+class Str implements Expr { constructor(private v: string) {} interpret() { return this.v; } }
+class Var implements Expr { constructor(private name: string) {} interpret(c: Ctx) { return c[this.name]; } }
+
+class Gt implements Expr {
+  constructor(private l: Expr, private r: Expr) {}
+  interpret(c: Ctx) { return Number(this.l.interpret(c)) > Number(this.r.interpret(c)); }
+}
+class Eq implements Expr {
+  constructor(private l: Expr, private r: Expr) {}
+  interpret(c: Ctx) { return this.l.interpret(c) === this.r.interpret(c); }
+}
+class And implements Expr {
+  constructor(private l: Expr, private r: Expr) {}
+  interpret(c: Ctx) { return Boolean(this.l.interpret(c)) && Boolean(this.r.interpret(c)); }
+}
+
+// The rule "total > 1000 AND city == 'Pune'" as a tree (a parser would build this from text)
+const rule: Expr = new And(
+  new Gt(new Var("total"), new Num(1000)),
+  new Eq(new Var("city"), new Str("Pune")),
+);
+
+console.log(rule.interpret({ total: 1500, city: "Pune" }));  // true
+console.log(rule.interpret({ total: 1500, city: "Delhi" })); // false
+console.log(rule.interpret({ total: 900, city: "Pune" }));   // false
+@@@ interpreter.java
+import java.util.*;
+
+// A tiny rule language: each grammar rule becomes a class with interpret()
+interface Expr { Object interpret(Map<String, Object> ctx); }
+
+record Num(double v) implements Expr { public Object interpret(Map<String, Object> c) { return v; } }
+record Str(String v) implements Expr { public Object interpret(Map<String, Object> c) { return v; } }
+record Var(String name) implements Expr { public Object interpret(Map<String, Object> c) { return c.get(name); } }
+
+record Gt(Expr l, Expr r) implements Expr {
+  public Object interpret(Map<String, Object> c) {
+    return ((Number) l.interpret(c)).doubleValue() > ((Number) r.interpret(c)).doubleValue();
+  }
+}
+record Eq(Expr l, Expr r) implements Expr {
+  public Object interpret(Map<String, Object> c) { return Objects.equals(l.interpret(c), r.interpret(c)); }
+}
+record And(Expr l, Expr r) implements Expr {
+  public Object interpret(Map<String, Object> c) { return (Boolean) l.interpret(c) && (Boolean) r.interpret(c); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // The rule "total > 1000 AND city == 'Pune'" as a tree (a parser would build this from text)
+    Expr rule = new And(new Gt(new Var("total"), new Num(1000)), new Eq(new Var("city"), new Str("Pune")));
+    System.out.println(rule.interpret(Map.of("total", 1500, "city", "Pune")));   // true
+    System.out.println(rule.interpret(Map.of("total", 1500, "city", "Delhi")));  // false
+    System.out.println(rule.interpret(Map.of("total", 900, "city", "Pune")));    // false
+  }
+}

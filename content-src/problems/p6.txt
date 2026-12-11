@@ -1,0 +1,979 @@
+### symmetric-tree | Trees | E | symmetric-tree
+sig: isSymmetric(root)
+in: tree
+> Return whether the tree is a mirror of itself around its centre.
+--- solution
+function isSymmetric(root) {
+  const m = (a, b) => !a || !b ? a === b : a.val === b.val && m(a.left, b.right) && m(a.right, b.left);
+  return !root || m(root.left, root.right);
+}
+--- tests
+[[1,2,2,3,4,4,3]] => true
+[[1,2,2,null,3,null,3]] => false
+[[1]] => true
+--- bgen
+const out=[];for(let t=0;t<120;t++){const lvl=[[rnd(3)]];let a=[rnd(3)];if(rnd(2)){const x=rnd(3),y=rnd(3);a=[1,x,x,y,rnd(3)?y+1:null,rnd(3)?y+1:null,y];}else{const n=1+rnd(10);a=Array.from({length:n},()=>rnd(4)?rnd(3):null);a[0]=1;}out.push([a]);}return out;
+--- brute
+function isSymmetric(root) {
+  const lv = []; let q = [root];
+  while (q.some(Boolean)) { lv.push(q.map(n => n ? n.val : null)); q = q.flatMap(n => n ? [n.left, n.right] : [null, null]); }
+  return lv.every(r => r.join() === r.slice().reverse().join());
+}
+--- hint
+Compare two subtrees at once: their roots match, the outer pair (left.left, right.right) mirrors and the inner pair mirrors.
+
+### balanced-tree | Trees | E | balanced-binary-tree
+sig: isBalanced(root)
+in: tree
+> A tree is balanced if, at every node, the heights of the two subtrees differ by at most one. Return whether it is balanced, in O(n).
+--- solution
+function isBalanced(root) {
+  const h = n => { if (!n) return 0; const l = h(n.left), r = h(n.right); return l < 0 || r < 0 || Math.abs(l - r) > 1 ? -1 : 1 + Math.max(l, r); };
+  return h(root) >= 0;
+}
+--- tests
+[[3,9,20,null,null,15,7]] => true
+[[1,2,2,3,3,null,null,4,4]] => false
+[[]] => true
+--- bgen
+const out=[];for(let t=0;t<120;t++){const n=1+rnd(14);const a=Array.from({length:n},()=>rnd(3)?rnd(9):null);a[0]=1;out.push([a]);}return out;
+--- brute
+function isBalanced(root) { const h = n => n ? 1 + Math.max(h(n.left), h(n.right)) : 0; const ok = n => !n || (Math.abs(h(n.left) - h(n.right)) <= 1 && ok(n.left) && ok(n.right)); return ok(root); }
+--- hint
+Return the height from a DFS, or −1 as soon as any subtree is unbalanced, so each node is visited once.
+
+### min-depth | Trees | E | minimum-depth-of-binary-tree
+sig: minDepth(root)
+in: tree
+> Return the number of nodes on the shortest path from the root down to a leaf (0 for an empty tree).
+--- solution
+function minDepth(root) {
+  if (!root) return 0;
+  let q = [root], d = 1;
+  while (q.length) {
+    const nq = [];
+    for (const n of q) { if (!n.left && !n.right) return d; if (n.left) nq.push(n.left); if (n.right) nq.push(n.right); }
+    q = nq; d++;
+  }
+}
+--- tests
+[[3,9,20,null,null,15,7]] => 2
+[[2,null,3,null,4,null,5,null,6]] => 5
+[[]] => 0
+--- bgen
+const out=[];for(let t=0;t<120;t++){const n=1+rnd(20);const a=Array.from({length:n},()=>rnd(3)?rnd(9):null);a[0]=1;out.push([a]);}return out;
+--- brute
+function minDepth(r) { if (!r) return 0; if (!r.left) return 1 + minDepth(r.right); if (!r.right) return 1 + minDepth(r.left); return 1 + Math.min(minDepth(r.left), minDepth(r.right)); }
+--- hint
+BFS level by level and stop at the first leaf. With DFS, careful: a node with one child is not a leaf.
+
+### path-sum | Trees | E | path-sum
+sig: hasPathSum(root, targetSum)
+in: tree, any
+> Return whether some root-to-leaf path adds up to <code>targetSum</code>.
+--- solution
+function hasPathSum(root, t) {
+  if (!root) return false;
+  if (!root.left && !root.right) return root.val === t;
+  return hasPathSum(root.left, t - root.val) || hasPathSum(root.right, t - root.val);
+}
+--- tests
+[[5,4,8,11,null,13,4,7,2,null,null,null,1],22] => true
+[[1,2,3],5] => false
+[[],0] => false
+--- bgen
+const out=[];for(let t=0;t<150;t++){const n=1+rnd(12);const a=Array.from({length:n},()=>rnd(4)?rnd(9)-3:null);a[0]=rnd(5);out.push([a,rnd(15)-3]);}return out;
+--- brute
+function hasPathSum(root, t) { const sums = []; const go = (n, s) => { if (!n) return; s += n.val; if (!n.left && !n.right) sums.push(s); go(n.left, s); go(n.right, s); }; go(root, 0); return sums.includes(t); }
+--- hint
+Subtract each node’s value from the target on the way down; at a leaf, check whether what’s left equals the leaf’s value.
+
+### path-sum-ii | Trees | M | path-sum-ii
+sig: pathSum(root, targetSum)
+in: tree, any
+cmp: unordered
+> Return every root-to-leaf path (as a list of values) whose sum is <code>targetSum</code>. Paths can be in any order.
+--- solution
+function pathSum(root, t) {
+  const out = [], path = [];
+  const go = (n, rem) => {
+    if (!n) return;
+    path.push(n.val); rem -= n.val;
+    if (!n.left && !n.right && rem === 0) out.push(path.slice());
+    go(n.left, rem); go(n.right, rem); path.pop();
+  };
+  go(root, t); return out;
+}
+--- tests
+[[5,4,8,11,null,13,4,7,2,null,null,5,1],22] => [[5,4,11,2],[5,8,4,5]]
+[[1,2,3],5] => []
+[[1,2],1] => []
+--- bgen
+const out=[];for(let t=0;t<150;t++){const n=1+rnd(14);const a=Array.from({length:n},()=>rnd(4)?rnd(5):null);a[0]=rnd(3);out.push([a,rnd(10)]);}return out;
+--- brute
+function pathSum(root, t) { const all = []; const go = (n, p) => { if (!n) return; p = [...p, n.val]; if (!n.left && !n.right) all.push(p); go(n.left, p); go(n.right, p); }; go(root, []); return all.filter(p => p.reduce((a, b) => a + b, 0) === t); }
+--- hint
+Backtracking DFS: push the node onto the current path, recurse, then pop. Record a copy of the path at matching leaves.
+
+### sum-root-to-leaf | Trees | M | sum-root-to-leaf-numbers
+sig: sumNumbers(root)
+in: tree
+> Each node holds a digit 0–9. Each root-to-leaf path spells a number. Return the sum of all those numbers.
+--- solution
+function sumNumbers(root) {
+  const go = (n, cur) => { if (!n) return 0; cur = cur * 10 + n.val; return !n.left && !n.right ? cur : go(n.left, cur) + go(n.right, cur); };
+  return go(root, 0);
+}
+--- tests
+[[1,2,3]] => 25
+[[4,9,0,5,1]] => 1026
+[[0]] => 0
+--- bgen
+const out=[];for(let t=0;t<120;t++){const n=1+rnd(12);const a=Array.from({length:n},()=>rnd(4)?rnd(10):null);a[0]=1+rnd(9);out.push([a]);}return out;
+--- brute
+function sumNumbers(root) { const ps = []; const go = (n, s) => { if (!n) return; s += n.val; if (!n.left && !n.right) ps.push(+s); go(n.left, s); go(n.right, s); }; go(root, ""); return ps.reduce((a, b) => a + b, 0); }
+--- hint
+Pass the number built so far down the tree: cur × 10 + node.val. Add it up at the leaves.
+
+### zigzag-level-order | Trees | M | binary-tree-zigzag-level-order-traversal
+sig: zigzagLevelOrder(root)
+in: tree
+> Return the values level by level, left to right on the first level, right to left on the next, and so on.
+--- solution
+function zigzagLevelOrder(root) {
+  const out = []; let q = root ? [root] : [], ltr = true;
+  while (q.length) {
+    const vals = q.map(n => n.val); out.push(ltr ? vals : vals.reverse()); ltr = !ltr;
+    q = q.flatMap(n => [n.left, n.right].filter(Boolean));
+  }
+  return out;
+}
+--- tests
+[[3,9,20,null,null,15,7]] => [[3],[20,9],[15,7]]
+[[1]] => [[1]]
+[[]] => []
+[[1,2,3,4,null,null,5]] => [[1],[3,2],[4,5]]
+--- hint
+A normal level-order BFS; reverse every other level before adding it.
+
+### count-good-nodes | Trees | M | count-good-nodes-in-binary-tree
+sig: goodNodes(root)
+in: tree
+> A node is good if no node on the path from the root to it has a bigger value. Count the good nodes.
+--- solution
+function goodNodes(root) {
+  const go = (n, mx) => !n ? 0 : (n.val >= mx ? 1 : 0) + go(n.left, Math.max(mx, n.val)) + go(n.right, Math.max(mx, n.val));
+  return go(root, -Infinity);
+}
+--- tests
+[[3,1,4,3,null,1,5]] => 4
+[[3,3,null,4,2]] => 3
+[[1]] => 1
+--- bgen
+const out=[];for(let t=0;t<120;t++){const n=1+rnd(14);const a=Array.from({length:n},()=>rnd(4)?rnd(9):null);a[0]=rnd(9);out.push([a]);}return out;
+--- brute
+function goodNodes(root) { let c = 0; const go = (n, path) => { if (!n) return; if (path.every(v => v <= n.val)) c++; go(n.left, [...path, n.val]); go(n.right, [...path, n.val]); }; go(root, []); return c; }
+--- hint
+DFS carrying the largest value seen on the path so far.
+
+### build-tree | Trees | M | construct-binary-tree-from-preorder-and-inorder-traversal
+sig: buildTree(preorder, inorder)
+out: tree
+> Values are unique. Rebuild the tree from its preorder and inorder traversals and return the root.
+--- solution
+function buildTree(preorder, inorder) {
+  const idx = new Map(inorder.map((v, i) => [v, i])); let p = 0;
+  const go = (l, r) => { if (l > r) return null; const v = preorder[p++], n = new TreeNode(v); const m = idx.get(v); n.left = go(l, m - 1); n.right = go(m + 1, r); return n; };
+  return go(0, inorder.length - 1);
+}
+--- tests
+[[3,9,20,15,7],[9,3,15,20,7]] => [3,9,20,null,null,15,7]
+[[-1],[-1]] => [-1]
+[[1,2],[1,2]] => [1,null,2]
+--- hint
+The first preorder value is the root. Its position in inorder splits the left and right subtrees; a value→index map makes that O(1).
+
+### subtree | Trees | E | subtree-of-another-tree
+sig: isSubtree(root, subRoot)
+in: tree, tree
+> Return whether <code>subRoot</code> appears in <code>root</code> as a whole subtree (a node and all its descendants).
+--- solution
+function isSubtree(root, sub) {
+  const same = (a, b) => !a || !b ? a === b : a.val === b.val && same(a.left, b.left) && same(a.right, b.right);
+  const go = n => !!n && (same(n, sub) || go(n.left) || go(n.right));
+  return go(root);
+}
+--- tests
+[[3,4,5,1,2],[4,1,2]] => true
+[[3,4,5,1,2,null,null,null,null,0],[4,1,2]] => false
+[[1,1],[1]] => true
+--- hint
+For each node, check whether the tree starting there is identical to subRoot.
+
+### max-width-tree | Trees | M | maximum-width-of-binary-tree
+sig: widthOfBinaryTree(root)
+in: tree
+> The width of a level is the distance between its leftmost and rightmost nodes, counting the missing nodes in between as if the tree were complete. Return the largest width.
+--- solution
+function widthOfBinaryTree(root) {
+  let q = [[root, 0]], best = 0;
+  while (q.length) {
+    const base = q[0][1]; best = Math.max(best, q[q.length - 1][1] - base + 1);
+    const nq = [];
+    for (const [n, i] of q) { const j = i - base; if (n.left) nq.push([n.left, 2 * j]); if (n.right) nq.push([n.right, 2 * j + 1]); }
+    q = nq;
+  }
+  return best;
+}
+--- tests
+[[1,3,2,5,3,null,9]] => 4
+[[1,3,2,5,null,null,9,6,null,7]] => 7
+[[1,3,2,5]] => 2
+--- hint
+Number nodes like a heap (children 2i and 2i+1). Width = last index − first index + 1 on each level; re-base the index each level so numbers stay small.
+
+### lca-binary-tree | Trees | M | lowest-common-ancestor-of-a-binary-tree
+sig: lowestCommonAncestor(root, p, q)
+> Values are unique. <code>p</code> and <code>q</code> are nodes in the tree (the test finds them by value). Return their lowest common ancestor node; a node can be its own ancestor.
+--- solution
+function lowestCommonAncestor(root, p, q) {
+  if (!root || root === p || root === q) return root;
+  const l = lowestCommonAncestor(root.left, p, q), r = lowestCommonAncestor(root.right, p, q);
+  return l && r ? root : l || r;
+}
+--- wrap
+const root = H.toTree(args[0]); const find = (n, v) => !n ? null : n.val === v ? n : find(n.left, v) || find(n.right, v);
+const r = impl(root, find(root, args[1]), find(root, args[2])); return r ? r.val : null;
+--- tests
+[[3,5,1,6,2,0,8,null,null,7,4],5,1] => 3
+[[3,5,1,6,2,0,8,null,null,7,4],5,4] => 5
+[[1,2],1,2] => 1
+[[3,5,1,6,2,0,8,null,null,7,4],7,8] => 3
+--- hint
+Recurse left and right. If both sides find one of the nodes, this node is the answer; otherwise pass up whichever side found something.
+
+### serialize-tree | Trees | H | serialize-and-deserialize-binary-tree
+sig: Codec()
+> Write a class with <code>serialize(root)</code> → string and <code>deserialize(data)</code> → root. The test checks that a tree survives the round trip and that serialize returns a string.
+--- starter
+class Codec {
+  serialize(root) {
+    // return a string
+  }
+  deserialize(data) {
+    // return the root TreeNode
+  }
+}
+--- solution
+class Codec {
+  serialize(root) { const out = []; const go = n => { if (!n) { out.push("#"); return; } out.push(n.val); go(n.left); go(n.right); }; go(root); return out.join(","); }
+  deserialize(data) { const a = data.split(","); let i = 0; const go = () => { const v = a[i++]; if (v === "#") return null; const n = new TreeNode(+v); n.left = go(); n.right = go(); return n; }; return go(); }
+}
+--- wrap
+const c = new impl(); const s = c.serialize(H.toTree(args[0]));
+if (typeof s !== "string") throw new Error("serialize must return a string");
+return H.fromTree(new impl().deserialize(s));
+--- tests
+[[1,2,3,null,null,4,5]] => [1,2,3,null,null,4,5]
+[[]] => []
+[[-7,null,12,null,-3]] => [-7,null,12,null,-3]
+--- gen
+const out=[];for(let t=0;t<4;t++){const n=3000;const a=Array.from({length:n},()=>rnd(4)?rnd(2001)-1000:null);a[0]=5;out.push([a]);}return out;
+--- hint
+Preorder with a marker for null (e.g. “#”) is enough to rebuild the tree uniquely; read the tokens back in the same order.
+
+### kth-largest-stream | Heap | E | kth-largest-element-in-a-stream
+sig: KthLargest(k, nums)
+cls: true
+> <code>add(val)</code> adds a value to the stream and returns the k-th largest value so far.
+--- starter
+class KthLargest {
+  constructor(k, nums) {}
+  add(val) {}
+}
+--- solution
+class KthLargest {
+  constructor(k, nums) { this.k = k; this.h = []; for (const x of nums) this.add(x); }
+  push(x) { const h = this.h; h.push(x); let i = h.length - 1; while (i) { const p = (i - 1) >> 1; if (h[p] <= h[i]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; } }
+  pop() { const h = this.h, top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && h[l] < h[m]) m = l; if (r < h.length && h[r] < h[m]) m = r; if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; i = m; } } return top; }
+  add(val) { this.push(val); if (this.h.length > this.k) this.pop(); return this.h[0]; }
+}
+--- tests
+[[["KthLargest",3,[4,5,8,2]],["add",3],["add",5],["add",10],["add",9],["add",4]]] => [null,4,5,5,8,8]
+[[["KthLargest",1,[]],["add",-3],["add",-2],["add",-4]]] => [null,-3,-2,-2]
+--- hint
+Keep a min-heap of the k largest values. Its top is the answer; when it grows past k, pop the smallest.
+
+### top-k-frequent-words | Heap | M | top-k-frequent-words
+sig: topKFrequent(words, k)
+> Return the <code>k</code> most frequent words, most frequent first; ties are broken alphabetically.
+--- solution
+function topKFrequent(words, k) {
+  const c = new Map(); for (const w of words) c.set(w, (c.get(w) || 0) + 1);
+  return [...c.keys()].sort((a, b) => c.get(b) - c.get(a) || (a < b ? -1 : 1)).slice(0, k);
+}
+--- tests
+[["i","love","leetcode","i","love","coding"],2] => ["i","love"]
+[["the","day","is","sunny","the","the","the","sunny","is","is"],4] => ["the","is","sunny","day"]
+--- hint
+Count with a map, then sort by count (high first) and word (A→Z). With a heap of size k you get O(n log k).
+
+### reorganize-string | Heap | M | reorganize-string
+sig: reorganizeString(s)
+> Rearrange the letters so no two equal letters are next to each other. Return any valid result, or <code>""</code> if impossible.
+--- solution
+function reorganizeString(s) {
+  const c = {}; for (const ch of s) c[ch] = (c[ch] || 0) + 1;
+  const keys = Object.keys(c).sort((a, b) => c[b] - c[a]);
+  if (c[keys[0]] > Math.ceil(s.length / 2)) return "";
+  const out = Array(s.length); let i = 0;
+  for (const k of keys) for (let j = 0; j < c[k]; j++) { if (i >= s.length) i = 1; out[i] = k; i += 2; }
+  return out.join("");
+}
+--- check
+const s = args[0]; if (expected === "") return out === "";
+if (typeof out !== "string" || out.length !== s.length || [...out].sort().join("") !== [...s].sort().join("")) return false;
+for (let i = 1; i < out.length; i++) if (out[i] === out[i - 1]) return false; return true;
+--- tests
+["aab"] => "aba"
+["aaab"] => ""
+["vvvlo"] => "vlvov"
+--- bgen
+const out=[];for(let t=0;t<200;t++){let s="";const n=1+rnd(8);for(let i=0;i<n;i++)s+="abc"[rnd(3)];out.push([s]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++){let s="";for(let i=0;i<20000;i++)s+="aaabcdef"[rnd(8)];out.push([s]);}return out;
+--- brute
+function reorganizeString(s) {
+  const res = []; const go = (rest, cur) => { if (res.length) return; if (!rest.length) { res.push(cur); return; } const used = new Set(); for (let i = 0; i < rest.length; i++) { if (used.has(rest[i]) || rest[i] === cur[cur.length - 1]) continue; used.add(rest[i]); go(rest.slice(0, i) + rest.slice(i + 1), cur + rest[i]); } };
+  go(s, ""); return res[0] || "";
+}
+--- hint
+It’s impossible if one letter appears more than ⌈n/2⌉ times. Otherwise fill even positions first with the most common letter, then keep going (odd positions after the evens run out).
+
+### k-smallest-pairs | Heap | M | find-k-pairs-with-smallest-sums
+sig: kSmallestPairs(nums1, nums2, k)
+> Both arrays are sorted. Return the <code>k</code> pairs <code>[a, b]</code> (a from nums1, b from nums2) with the smallest sums. Among equal sums any choice is accepted.
+--- solution
+function kSmallestPairs(a, b, k) {
+  const h = [], out = [];
+  const push = x => { h.push(x); let i = h.length - 1; while (i) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; } };
+  const pop = () => { const top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; i = m; } } return top; };
+  for (let i = 0; i < Math.min(a.length, k); i++) push([a[i] + b[0], i, 0]);
+  while (out.length < k && h.length) { const [, i, j] = pop(); out.push([a[i], b[j]]); if (j + 1 < b.length) push([a[i] + b[j + 1], i, j + 1]); }
+  return out;
+}
+--- check
+const [a, b] = args; if (!Array.isArray(out) || out.length !== expected.length) return false;
+const ca = new Map(), cb = new Map(); a.forEach(x => ca.set(x, (ca.get(x) || 0) + 1)); b.forEach(x => cb.set(x, (cb.get(x) || 0) + 1));
+const used = new Map(); for (const p of out) { if (!Array.isArray(p) || !ca.has(p[0]) || !cb.has(p[1])) return false; const key = p[0] + "," + p[1]; used.set(key, (used.get(key) || 0) + 1); if (used.get(key) > ca.get(p[0]) * cb.get(p[1])) return false; }
+const s = x => x.map(p => p[0] + p[1]).sort((x, y) => x - y).join(); return s(out) === s(expected);
+--- tests
+[[1,7,11],[2,4,6],3] => [[1,2],[1,4],[1,6]]
+[[1,1,2],[1,2,3],2] => [[1,1],[1,1]]
+[[1,2],[3],3] => [[1,3],[2,3]]
+--- bgen
+const out=[];for(let t=0;t<80;t++){const a=Array.from({length:1+rnd(6)},()=>rnd(10)).sort((x,y)=>x-y),b=Array.from({length:1+rnd(6)},()=>rnd(10)).sort((x,y)=>x-y);out.push([a,b,1+rnd(40)]);}return out;
+--- gen
+const out=[];for(let t=0;t<3;t++){const a=Array.from({length:20000},()=>rnd(1e6)).sort((x,y)=>x-y),b=Array.from({length:20000},()=>rnd(1e6)).sort((x,y)=>x-y);out.push([a,b,1+rnd(3000)]);}return out;
+--- brute
+function kSmallestPairs(a, b, k) { const all = []; for (const x of a) for (const y of b) all.push([x, y]); return all.sort((p, q) => p[0] + p[1] - q[0] - q[1]).slice(0, k); }
+--- hint
+Start a min-heap with (a[i], b[0]) for each i. Each time you pop (i, j), push (i, j + 1).
+
+### ugly-number-ii | Heap | M | ugly-number-ii
+sig: nthUglyNumber(n)
+> Ugly numbers have no prime factors other than 2, 3 and 5 (1 counts). Return the n-th one.
+--- solution
+function nthUglyNumber(n) {
+  const u = [1]; let a = 0, b = 0, c = 0;
+  while (u.length < n) {
+    const x = Math.min(u[a] * 2, u[b] * 3, u[c] * 5); u.push(x);
+    if (x === u[a] * 2) a++; if (x === u[b] * 3) b++; if (x === u[c] * 5) c++;
+  }
+  return u[n - 1];
+}
+--- tests
+[10] => 12
+[1] => 1
+[15] => 24
+--- gen
+return Array.from({length:10},()=>[1+rnd(1690)]);
+--- brute
+function nthUglyNumber(n) { let x = 0, c = 0; while (c < n) { x++; let y = x; for (const p of [2, 3, 5]) while (y % p === 0) y /= p; if (y === 1) c++; } return x; }
+--- bgen
+return Array.from({length:40},()=>[1+rnd(300)]);
+--- hint
+Grow the list with three pointers: the next ugly number is the smallest of u[a]×2, u[b]×3, u[c]×5. Advance every pointer that produced it, so duplicates are skipped.
+
+### subsets-ii | Backtracking | M | subsets-ii
+sig: subsetsWithDup(nums)
+cmp: nested
+> <code>nums</code> may contain repeats. Return all distinct subsets, in any order.
+--- solution
+function subsetsWithDup(nums) {
+  nums.sort((a, b) => a - b); const out = [], cur = [];
+  const go = s => { out.push(cur.slice()); for (let i = s; i < nums.length; i++) { if (i > s && nums[i] === nums[i - 1]) continue; cur.push(nums[i]); go(i + 1); cur.pop(); } };
+  go(0); return out;
+}
+--- tests
+[[1,2,2]] => [[],[1],[1,2],[1,2,2],[2],[2,2]]
+[[0]] => [[],[0]]
+--- bgen
+const out=[];for(let t=0;t<60;t++)out.push([Array.from({length:1+rnd(7)},()=>rnd(4))]);return out;
+--- brute
+function subsetsWithDup(nums) { const s = new Set(); const n = nums.length; for (let m = 0; m < 1 << n; m++) s.add(JSON.stringify(nums.filter((_, i) => m >> i & 1).sort((a, b) => a - b))); return [...s].map(x => JSON.parse(x)); }
+--- hint
+Sort first. At each depth, skip a value equal to the one before it at the same depth, so the same subset isn’t built twice.
+
+### combination-sum-ii | Backtracking | M | combination-sum-ii
+sig: combinationSum2(candidates, target)
+cmp: nested
+> Each candidate can be used once (repeats in the input count separately). Return all distinct combinations that sum to <code>target</code>.
+--- solution
+function combinationSum2(c, target) {
+  c.sort((a, b) => a - b); const out = [], cur = [];
+  const go = (s, rem) => {
+    if (rem === 0) { out.push(cur.slice()); return; }
+    for (let i = s; i < c.length && c[i] <= rem; i++) { if (i > s && c[i] === c[i - 1]) continue; cur.push(c[i]); go(i + 1, rem - c[i]); cur.pop(); }
+  };
+  go(0, target); return out;
+}
+--- tests
+[[10,1,2,7,6,1,5],8] => [[1,1,6],[1,2,5],[1,7],[2,6]]
+[[2,5,2,1,2],5] => [[1,2,2],[5]]
+[[3],1] => []
+--- bgen
+const out=[];for(let t=0;t<60;t++)out.push([Array.from({length:1+rnd(10)},()=>1+rnd(6)),1+rnd(15)]);return out;
+--- brute
+function combinationSum2(c, t) { const s = new Set(); const n = c.length; for (let m = 0; m < 1 << n; m++) { const p = c.filter((_, i) => m >> i & 1); if (p.reduce((a, b) => a + b, 0) === t) s.add(JSON.stringify(p.sort((a, b) => a - b))); } return [...s].map(x => JSON.parse(x)); }
+--- hint
+Same as subsets II with a target: sort, skip equal values at the same depth, move to i + 1 after using a value, and stop when the value exceeds what remains.
+
+### palindrome-partitioning | Backtracking | M | palindrome-partitioning
+sig: partition(s)
+cmp: unordered
+> Split <code>s</code> into pieces that are all palindromes. Return every way to do it (the list of ways can be in any order).
+--- solution
+function partition(s) {
+  const out = [], cur = [];
+  const pal = (i, j) => { while (i < j) if (s[i++] !== s[j--]) return false; return true; };
+  const go = i => { if (i === s.length) { out.push(cur.slice()); return; } for (let j = i; j < s.length; j++) if (pal(i, j)) { cur.push(s.slice(i, j + 1)); go(j + 1); cur.pop(); } };
+  go(0); return out;
+}
+--- tests
+["aab"] => [["a","a","b"],["aa","b"]]
+["a"] => [["a"]]
+["aba"] => [["a","b","a"],["aba"]]
+--- bgen
+const out=[];for(let t=0;t<60;t++){let s="";const n=1+rnd(8);for(let i=0;i<n;i++)s+="ab"[rnd(2)];out.push([s]);}return out;
+--- brute
+function partition(s) { const n = s.length, out = []; for (let m = 0; m < 1 << (n - 1); m++) { const parts = []; let st = 0; for (let i = 0; i < n - 1; i++) if (m >> i & 1) { parts.push(s.slice(st, i + 1)); st = i + 1; } parts.push(s.slice(st)); if (parts.every(p => p === [...p].reverse().join(""))) out.push(parts); } return out; }
+--- hint
+From position i, try every end j where s[i..j] is a palindrome, take it, and recurse from j + 1.
+
+### letter-combinations | Backtracking | M | letter-combinations-of-a-phone-number
+sig: letterCombinations(digits)
+cmp: unordered
+> Digits 2–9 map to letters as on a phone keypad. Return all letter strings the digits could spell (empty input gives an empty list).
+--- solution
+function letterCombinations(digits) {
+  if (!digits) return [];
+  const M = { 2: "abc", 3: "def", 4: "ghi", 5: "jkl", 6: "mno", 7: "pqrs", 8: "tuv", 9: "wxyz" };
+  let out = [""];
+  for (const d of digits) out = out.flatMap(p => [...M[d]].map(c => p + c));
+  return out;
+}
+--- tests
+["23"] => ["ad","ae","af","bd","be","bf","cd","ce","cf"]
+[""] => []
+["2"] => ["a","b","c"]
+--- hint
+Build combinations digit by digit: extend every partial string with each letter of the next digit.
+
+### permutations-ii | Backtracking | M | permutations-ii
+sig: permuteUnique(nums)
+cmp: unordered
+> <code>nums</code> may contain repeats. Return all distinct permutations, in any order.
+--- solution
+function permuteUnique(nums) {
+  nums.sort((a, b) => a - b); const out = [], cur = [], used = Array(nums.length).fill(false);
+  const go = () => {
+    if (cur.length === nums.length) { out.push(cur.slice()); return; }
+    for (let i = 0; i < nums.length; i++) {
+      if (used[i] || (i && nums[i] === nums[i - 1] && !used[i - 1])) continue;
+      used[i] = true; cur.push(nums[i]); go(); cur.pop(); used[i] = false;
+    }
+  };
+  go(); return out;
+}
+--- tests
+[[1,1,2]] => [[1,1,2],[1,2,1],[2,1,1]]
+[[1,2,3]] => [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]
+--- bgen
+const out=[];for(let t=0;t<40;t++)out.push([Array.from({length:1+rnd(6)},()=>rnd(3))]);return out;
+--- brute
+function permuteUnique(nums) { const s = new Set(); const go = (rest, cur) => { if (!rest.length) { s.add(JSON.stringify(cur)); return; } rest.forEach((x, i) => go(rest.filter((_, j) => j !== i), [...cur, x])); }; go(nums, []); return [...s].map(x => JSON.parse(x)); }
+--- hint
+Sort, then skip nums[i] when it equals nums[i−1] and nums[i−1] isn’t in use: that keeps equal values in a fixed order.
+
+### combinations | Backtracking | M | combinations
+sig: combine(n, k)
+cmp: nested
+> Return all ways to choose <code>k</code> numbers from 1..n, in any order.
+--- solution
+function combine(n, k) {
+  const out = [], cur = [];
+  const go = s => { if (cur.length === k) { out.push(cur.slice()); return; } for (let i = s; i <= n - (k - cur.length) + 1; i++) { cur.push(i); go(i + 1); cur.pop(); } };
+  go(1); return out;
+}
+--- tests
+[4,2] => [[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]
+[1,1] => [[1]]
+--- bgen
+const out=[];for(let t=0;t<40;t++){const n=1+rnd(9);out.push([n,1+rnd(n)]);}return out;
+--- brute
+function combine(n, k) { const out = []; for (let m = 0; m < 1 << n; m++) { const c = []; for (let i = 0; i < n; i++) if (m >> i & 1) c.push(i + 1); if (c.length === k) out.push(c); } return out; }
+--- hint
+Backtrack from a start value; stop early when there aren’t enough numbers left to reach k.
+
+### word-search-ii | Backtracking | H | word-search-ii
+sig: findWords(board, words)
+cmp: unordered
+> Return every word from <code>words</code> that can be traced on the letter grid through side-by-side cells, using each cell at most once per word. Any order.
+--- solution
+function findWords(board, words) {
+  const root = {};
+  for (const w of words) { let n = root; for (const c of w) n = n[c] || (n[c] = {}); n.$ = w; }
+  const R = board.length, C = board[0].length, out = [];
+  const go = (r, c, node) => {
+    const ch = board[r][c], nx = node[ch]; if (!nx) return;
+    if (nx.$) { out.push(nx.$); delete nx.$; }
+    board[r][c] = "#";
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = r + dr, b = c + dc; if (a >= 0 && b >= 0 && a < R && b < C && board[a][b] !== "#") go(a, b, nx); }
+    board[r][c] = ch;
+  };
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) go(r, c, root);
+  return out;
+}
+--- tests
+[[["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]],["oath","pea","eat","rain"]] => ["eat","oath"]
+[[["a","b"],["c","d"]],["abcb"]] => []
+[[["a","a"]],["aaa","aa"]] => ["aa"]
+--- bgen
+const out=[];for(let t=0;t<40;t++){const R=1+rnd(3),C=1+rnd(3);const b=Array.from({length:R},()=>Array.from({length:C},()=>"ab"[rnd(2)]));const w=new Set();for(let i=0;i<5;i++){let s="";const L=1+rnd(4);for(let j=0;j<L;j++)s+="ab"[rnd(2)];w.add(s);}out.push([b,[...w]]);}return out;
+--- brute
+function findWords(board, words) {
+  const R = board.length, C = board[0].length;
+  const can = w => { const seen = new Set(); const go = (r, c, i) => { if (r < 0 || c < 0 || r >= R || c >= C || seen.has(r * C + c) || board[r][c] !== w[i]) return false; if (i === w.length - 1) return true; seen.add(r * C + c); const ok = go(r + 1, c, i + 1) || go(r - 1, c, i + 1) || go(r, c + 1, i + 1) || go(r, c - 1, i + 1); seen.delete(r * C + c); return ok; };
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (go(r, c, 0)) return true; return false; };
+  return [...new Set(words)].filter(can);
+}
+--- hint
+Put all words in a trie and DFS the grid once, walking the trie as you go. Remove a word from the trie once found so it’s reported once.
+
+### sudoku-solver | Backtracking | H | sudoku-solver
+sig: solveSudoku(board)
+> Fill the empty cells (<code>"."</code>) of the board in place so every row, column and 3×3 box has 1–9 once. The puzzle has one solution. Return nothing.
+--- solution
+function solveSudoku(board) {
+  const rows = Array.from({ length: 9 }, () => new Set()), cols = Array.from({ length: 9 }, () => new Set()), boxes = Array.from({ length: 9 }, () => new Set()), empty = [];
+  const b = (r, c) => 3 * ((r / 3) | 0) + ((c / 3) | 0);
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) { const v = board[r][c]; if (v === ".") empty.push([r, c]); else { rows[r].add(v); cols[c].add(v); boxes[b(r, c)].add(v); } }
+  const go = i => {
+    if (i === empty.length) return true;
+    const [r, c] = empty[i];
+    for (let d = 1; d <= 9; d++) { const v = String(d); if (rows[r].has(v) || cols[c].has(v) || boxes[b(r, c)].has(v)) continue;
+      board[r][c] = v; rows[r].add(v); cols[c].add(v); boxes[b(r, c)].add(v);
+      if (go(i + 1)) return true;
+      rows[r].delete(v); cols[c].delete(v); boxes[b(r, c)].delete(v); board[r][c] = "."; }
+    return false;
+  };
+  go(0);
+}
+--- wrap
+const b = args[0]; impl(b); return b;
+--- check
+const g = args[0]; if (!Array.isArray(out) || out.length !== 9) return false;
+for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) { if (!/^[1-9]$/.test(out[r][c])) return false; if (g[r][c] !== "." && g[r][c] !== out[r][c]) return false; }
+for (let i = 0; i < 9; i++) { const row = new Set(out[i]), col = new Set(out.map(x => x[i])), box = new Set(); for (let k = 0; k < 9; k++) box.add(out[3 * Math.floor(i / 3) + Math.floor(k / 3)][3 * (i % 3) + k % 3]); if (row.size < 9 || col.size < 9 || box.size < 9) return false; }
+return true;
+--- tests
+[[["5","3",".",".","7",".",".",".","."],["6",".",".","1","9","5",".",".","."],[".","9","8",".",".",".",".","6","."],["8",".",".",".","6",".",".",".","3"],["4",".",".","8",".","3",".",".","1"],["7",".",".",".","2",".",".",".","6"],[".","6",".",".",".",".","2","8","."],[".",".",".","4","1","9",".",".","5"],[".",".",".",".","8",".",".","7","9"]]] => "solved"
+[[[".",".","9","7","4","8",".",".","."],["7",".",".",".",".",".",".",".","."],[".","2",".","1",".","9",".",".","."],[".",".","7",".",".",".","2","4","."],[".","6","4",".","1",".","5","9","."],[".","9","8",".",".",".","3",".","."],[".",".",".","8",".","3",".","2","."],[".",".",".",".",".",".",".",".","6"],[".",".",".","2","7","5","9",".","."]]] => "solved"
+--- hint
+Backtracking over the empty cells, with sets per row, column and box so each check is O(1). Undo a placement when the rest can’t be filled.
+
+### flood-fill | Graphs | E | flood-fill
+sig: floodFill(image, sr, sc, color)
+> Starting at (sr, sc), repaint that pixel and every pixel connected to it up, down, left or right with the same original colour. Return the image.
+--- solution
+function floodFill(image, sr, sc, color) {
+  const old = image[sr][sc]; if (old === color) return image;
+  const go = (r, c) => { if (r < 0 || c < 0 || r >= image.length || c >= image[0].length || image[r][c] !== old) return; image[r][c] = color; go(r + 1, c); go(r - 1, c); go(r, c + 1); go(r, c - 1); };
+  go(sr, sc); return image;
+}
+--- tests
+[[[1,1,1],[1,1,0],[1,0,1]],1,1,2] => [[2,2,2],[2,2,0],[2,0,1]]
+[[[0,0,0],[0,0,0]],0,0,0] => [[0,0,0],[0,0,0]]
+--- hint
+DFS or BFS from the start pixel, painting cells that still have the old colour. Stop at once if the new colour equals the old one.
+
+### clone-graph | Graphs | M | clone-graph
+sig: cloneGraph(node)
+> Each node is <code>{ val, neighbors: [...] }</code>. Return a deep copy of the connected graph reached from <code>node</code> (or null for null). Make the copies as plain objects with the same two fields. The test checks the copy’s shape and that no original node is reused.
+--- solution
+function cloneGraph(node) {
+  if (!node) return null;
+  const m = new Map();
+  const go = n => { if (m.has(n)) return m.get(n); const c = { val: n.val, neighbors: [] }; m.set(n, c); for (const x of n.neighbors) c.neighbors.push(go(x)); return c; };
+  return go(node);
+}
+--- wrap
+const adj = args[0]; if (!adj.length) { const r = impl(null); return [r == null ? [] : "not null", true]; }
+const nodes = adj.map((_, i) => ({ val: i + 1, neighbors: [] })); adj.forEach((ns, i) => ns.forEach(j => nodes[i].neighbors.push(nodes[j - 1])));
+const orig = new Set(nodes), c = impl(nodes[0]), seen = new Map([[c.val, c]]), q = [c]; let shared = false;
+while (q.length) { const n = q.shift(); if (orig.has(n)) shared = true; for (const m of n.neighbors) if (!seen.has(m.val)) { seen.set(m.val, m); q.push(m); } }
+const out = []; for (let v = 1; v <= adj.length; v++) { const n = seen.get(v); out.push(n ? n.neighbors.map(m => m.val) : null); }
+return [out, !shared];
+--- tests
+[[[2,4],[1,3],[2,4],[1,3]]] => [[[2,4],[1,3],[2,4],[1,3]],true]
+[[[]]] => [[[]],true]
+[[]] => [[],true]
+--- hint
+DFS with a map from original node to its copy. Create the copy before visiting neighbours so cycles reuse it.
+
+### surrounded-regions | Graphs | M | surrounded-regions
+sig: solve(board)
+> Flip every <code>"O"</code> region that doesn’t touch the border to <code>"X"</code>, in place. Return nothing.
+--- solution
+function solve(board) {
+  const R = board.length, C = board[0].length;
+  const go = (r, c) => { if (r < 0 || c < 0 || r >= R || c >= C || board[r][c] !== "O") return; board[r][c] = "S"; go(r + 1, c); go(r - 1, c); go(r, c + 1); go(r, c - 1); };
+  for (let r = 0; r < R; r++) { go(r, 0); go(r, C - 1); }
+  for (let c = 0; c < C; c++) { go(0, c); go(R - 1, c); }
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) board[r][c] = board[r][c] === "S" ? "O" : "X";
+}
+--- wrap
+const b = args[0]; impl(b); return b;
+--- tests
+[[["X","X","X","X"],["X","O","O","X"],["X","X","O","X"],["X","O","X","X"]]] => [["X","X","X","X"],["X","X","X","X"],["X","X","X","X"],["X","O","X","X"]]
+[[["X"]]] => [["X"]]
+[[["O","O"],["O","O"]]] => [["O","O"],["O","O"]]
+--- bgen
+const out=[];for(let t=0;t<80;t++){const R=1+rnd(6),C=1+rnd(6);out.push([Array.from({length:R},()=>Array.from({length:C},()=>rnd(2)?"O":"X"))]);}return out;
+--- brute
+function solve(board) {
+  const R = board.length, C = board[0].length, safe = new Set(), q = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if ((r === 0 || c === 0 || r === R - 1 || c === C - 1) && board[r][c] === "O") { safe.add(r * C + c); q.push([r, c]); }
+  while (q.length) { const [r, c] = q.pop(); for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) if (a >= 0 && b >= 0 && a < R && b < C && board[a][b] === "O" && !safe.has(a * C + b)) { safe.add(a * C + b); q.push([a, b]); } }
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (!safe.has(r * C + c)) board[r][c] = "X";
+}
+--- hint
+Work backwards: mark every O connected to the border as safe, then flip all other Os.
+
+### zero-one-matrix | Graphs | M | 01-matrix
+sig: updateMatrix(mat)
+> For each cell, return the distance (in up/down/left/right steps) to the nearest 0. There is at least one 0.
+--- solution
+function updateMatrix(mat) {
+  const R = mat.length, C = mat[0].length, d = mat.map(r => r.map(v => v ? Infinity : 0)), q = []; let h = 0;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (!mat[r][c]) q.push([r, c]);
+  while (h < q.length) { const [r, c] = q[h++]; for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) if (a >= 0 && b >= 0 && a < R && b < C && d[a][b] > d[r][c] + 1) { d[a][b] = d[r][c] + 1; q.push([a, b]); } }
+  return d;
+}
+--- tests
+[[[0,0,0],[0,1,0],[0,0,0]]] => [[0,0,0],[0,1,0],[0,0,0]]
+[[[0,0,0],[0,1,0],[1,1,1]]] => [[0,0,0],[0,1,0],[1,2,1]]
+--- bgen
+const out=[];for(let t=0;t<60;t++){const R=1+rnd(6),C=1+rnd(6);const m=Array.from({length:R},()=>Array.from({length:C},()=>rnd(3)?1:0));m[rnd(R)][rnd(C)]=0;out.push([m]);}return out;
+--- gen
+const out=[];for(let t=0;t<3;t++){const m=Array.from({length:200},()=>Array.from({length:200},()=>rnd(20)?1:0));m[0][0]=0;out.push([m]);}return out;
+--- brute
+function updateMatrix(mat) { const zs = []; mat.forEach((r, i) => r.forEach((v, j) => { if (!v) zs.push([i, j]); })); return mat.map((r, i) => r.map((v, j) => Math.min(...zs.map(([a, b]) => Math.abs(a - i) + Math.abs(b - j))))); }
+--- hint
+Multi-source BFS: start from every 0 at once. The first time a cell is reached gives its distance.
+
+### word-ladder | Graphs | H | word-ladder
+sig: ladderLength(beginWord, endWord, wordList)
+> Change one letter at a time; every in-between word must be in <code>wordList</code>. Return the number of words in the shortest sequence from begin to end (including both), or 0.
+--- solution
+function ladderLength(begin, end, list) {
+  const words = new Set(list); if (!words.has(end)) return 0;
+  let q = [begin], steps = 1; words.delete(begin);
+  while (q.length) {
+    const nq = [];
+    for (const w of q) {
+      if (w === end) return steps;
+      for (let i = 0; i < w.length; i++) for (let c = 97; c < 123; c++) {
+        const nw = w.slice(0, i) + String.fromCharCode(c) + w.slice(i + 1);
+        if (words.has(nw)) { words.delete(nw); nq.push(nw); }
+      }
+    }
+    q = nq; steps++;
+  }
+  return 0;
+}
+--- tests
+["hit","cog",["hot","dot","dog","lot","log","cog"]] => 5
+["hit","cog",["hot","dot","dog","lot","log"]] => 0
+["a","c",["a","b","c"]] => 2
+--- bgen
+const out=[];for(let t=0;t<60;t++){const w=()=>{let s="";for(let i=0;i<3;i++)s+="abc"[rnd(3)];return s;};const L=[];for(let i=0;i<12;i++)L.push(w());let e=w();out.push([w(),rnd(3)?L[rnd(L.length)]:e,L]);}return out;
+--- brute
+function ladderLength(b, e, list) {
+  const ws = [...new Set([b, ...list])], diff1 = (x, y) => { let d = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) d++; return d === 1; };
+  if (!list.includes(e)) return 0; if (b === e) return 1; const dist = new Map([[b, 1]]), q = [b];
+  while (q.length) { const x = q.shift(); for (const y of ws) if (!dist.has(y) && list.includes(y) && diff1(x, y)) { dist.set(y, dist.get(x) + 1); if (y === e) return dist.get(y); q.push(y); } }
+  return 0;
+}
+--- hint
+BFS over words. Neighbours are words in the list that differ by one letter; try all 26 letters at each position and delete words from the set once visited.
+
+### graph-valid-tree | Graphs | M | graph-valid-tree
+sig: validTree(n, edges)
+> Return whether the undirected graph with nodes 0..n−1 and these edges is a tree (connected, no cycles).
+--- solution
+function validTree(n, edges) {
+  if (edges.length !== n - 1) return false;
+  const p = Array.from({ length: n }, (_, i) => i), find = x => p[x] === x ? x : (p[x] = find(p[x]));
+  for (const [a, b] of edges) { const ra = find(a), rb = find(b); if (ra === rb) return false; p[ra] = rb; }
+  return true;
+}
+--- tests
+[5,[[0,1],[0,2],[0,3],[1,4]]] => true
+[5,[[0,1],[1,2],[2,3],[1,3],[1,4]]] => false
+[1,[]] => true
+[4,[[0,1],[2,3]]] => false
+--- bgen
+const out=[];for(let t=0;t<120;t++){const n=1+rnd(7);const e=[];const m=rnd(n+1);for(let i=0;i<m;i++){const a=rnd(n),b=rnd(n);if(a!==b)e.push([a,b]);}out.push([n,e]);}return out;
+--- brute
+function validTree(n, edges) {
+  const adj = Array.from({ length: n }, () => []); edges.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+  const seen = new Set([0]), st = [0]; while (st.length) { const x = st.pop(); for (const y of adj[x]) if (!seen.has(y)) { seen.add(y); st.push(y); } }
+  const keys = new Set(edges.map(([a, b]) => Math.min(a, b) + "," + Math.max(a, b)));
+  return seen.size === n && edges.length === n - 1 && keys.size === edges.length;
+}
+--- hint
+A tree has exactly n − 1 edges and no cycle. Union-find detects a cycle when an edge joins two nodes already in the same set.
+
+### number-of-provinces | Graphs | M | number-of-provinces
+sig: findCircleNum(isConnected)
+> <code>isConnected[i][j]</code> is 1 if cities i and j are directly linked. Return the number of connected groups.
+--- solution
+function findCircleNum(M) {
+  const n = M.length, seen = Array(n).fill(false); let count = 0;
+  const go = i => { seen[i] = true; for (let j = 0; j < n; j++) if (M[i][j] && !seen[j]) go(j); };
+  for (let i = 0; i < n; i++) if (!seen[i]) { count++; go(i); }
+  return count;
+}
+--- tests
+[[[1,1,0],[1,1,0],[0,0,1]]] => 2
+[[[1,0,0],[0,1,0],[0,0,1]]] => 3
+--- bgen
+const out=[];for(let t=0;t<60;t++){const n=1+rnd(8);const m=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));for(let k=0;k<n;k++){const a=rnd(n),b=rnd(n);m[a][b]=m[b][a]=1;}out.push([m]);}return out;
+--- brute
+function findCircleNum(M) { const n = M.length, p = [...Array(n).keys()], f = x => p[x] === x ? x : f(p[x]); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (M[i][j]) p[f(i)] = f(j); return new Set(p.map((_, i) => f(i))).size; }
+--- hint
+Count how many times you start a fresh DFS from an unvisited city (or use union-find).
+
+### is-bipartite | Graphs | M | is-graph-bipartite
+sig: isBipartite(graph)
+> <code>graph[i]</code> lists the neighbours of node i (undirected, may be disconnected). Return whether the nodes can be split into two groups with every edge going between groups.
+--- solution
+function isBipartite(graph) {
+  const col = Array(graph.length).fill(-1);
+  for (let s = 0; s < graph.length; s++) {
+    if (col[s] !== -1) continue; col[s] = 0; const q = [s];
+    while (q.length) { const x = q.pop(); for (const y of graph[x]) { if (col[y] === -1) { col[y] = 1 - col[x]; q.push(y); } else if (col[y] === col[x]) return false; } }
+  }
+  return true;
+}
+--- tests
+[[[1,2,3],[0,2],[0,1,3],[0,2]]] => false
+[[[1,3],[0,2],[1,3],[0,2]]] => true
+[[[],[]]] => true
+--- bgen
+const out=[];for(let t=0;t<100;t++){const n=1+rnd(7);const g=Array.from({length:n},()=>new Set());for(let k=0;k<n;k++){const a=rnd(n),b=rnd(n);if(a!==b){g[a].add(b);g[b].add(a);}}out.push([g.map(s=>[...s])]);}return out;
+--- brute
+function isBipartite(g) { const n = g.length; for (let m = 0; m < 1 << n; m++) if (g.every((ns, i) => ns.every(j => (m >> i & 1) !== (m >> j & 1)))) return true; return false; }
+--- hint
+Two-colour each component with BFS or DFS. If an edge ever joins two nodes of the same colour, it isn’t bipartite.
+
+### keys-and-rooms | Graphs | M | keys-and-rooms
+sig: canVisitAllRooms(rooms)
+> Room 0 is open. <code>rooms[i]</code> lists the keys found inside room i. Return whether you can enter every room.
+--- solution
+function canVisitAllRooms(rooms) {
+  const seen = new Set([0]), st = [0];
+  while (st.length) for (const k of rooms[st.pop()]) if (!seen.has(k)) { seen.add(k); st.push(k); }
+  return seen.size === rooms.length;
+}
+--- tests
+[[[1],[2],[3],[]]] => true
+[[[1,3],[3,0,1],[2],[0]]] => false
+--- hint
+A plain DFS from room 0 over the keys; check that every room was reached.
+
+### shortest-path-binary-matrix | Graphs | M | shortest-path-in-binary-matrix
+sig: shortestPathBinaryMatrix(grid)
+> Return the length (in cells) of the shortest path of 0-cells from the top-left to the bottom-right, moving in 8 directions, or −1.
+--- solution
+function shortestPathBinaryMatrix(grid) {
+  const n = grid.length; if (grid[0][0] || grid[n - 1][n - 1]) return -1;
+  const d = grid.map(r => r.map(() => 0)); d[0][0] = 1; const q = [[0, 0]]; let h = 0;
+  while (h < q.length) {
+    const [r, c] = q[h++]; if (r === n - 1 && c === n - 1) return d[r][c];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const a = r + dr, b = c + dc; if (a >= 0 && b >= 0 && a < n && b < n && !grid[a][b] && !d[a][b]) { d[a][b] = d[r][c] + 1; q.push([a, b]); } }
+  }
+  return -1;
+}
+--- tests
+[[[0,1],[1,0]]] => 2
+[[[0,0,0],[1,1,0],[1,1,0]]] => 4
+[[[1,0,0],[1,1,0],[1,1,0]]] => -1
+--- hint
+BFS from the top-left with 8 neighbours; the first time you reach the bottom-right is the shortest path.
+
+### reconstruct-itinerary | Advanced graphs | H | reconstruct-itinerary
+sig: findItinerary(tickets)
+> Use every ticket <code>[from, to]</code> exactly once, starting at <code>"JFK"</code>. If several routes work, return the one that is smallest in dictionary order.
+--- solution
+function findItinerary(tickets) {
+  const g = new Map();
+  for (const [a, b] of tickets.slice().sort((x, y) => x[1] < y[1] ? 1 : -1)) { if (!g.has(a)) g.set(a, []); g.get(a).push(b); }
+  const route = [], st = ["JFK"];
+  while (st.length) { const top = st[st.length - 1], nx = g.get(top); if (nx && nx.length) st.push(nx.pop()); else route.push(st.pop()); }
+  return route.reverse();
+}
+--- tests
+[[["MUC","LHR"],["JFK","MUC"],["SFO","SJC"],["LHR","SFO"]]] => ["JFK","MUC","LHR","SFO","SJC"]
+[[["JFK","SFO"],["JFK","ATL"],["SFO","ATL"],["ATL","JFK"],["ATL","SFO"]]] => ["JFK","ATL","JFK","SFO","ATL","SFO"]
+[[["JFK","KUL"],["JFK","NRT"],["NRT","JFK"]]] => ["JFK","NRT","JFK","KUL"]
+--- hint
+Hierholzer’s algorithm: visit destinations in sorted order, and add an airport to the route only when it has no tickets left; reverse at the end.
+
+### swim-rising-water | Advanced graphs | H | swim-in-rising-water
+sig: swimInWater(grid)
+> At time t you can swim between side-by-side cells whose heights are both ≤ t. Return the least time to get from the top-left to the bottom-right.
+--- solution
+function swimInWater(grid) {
+  const n = grid.length;
+  const ok = t => { if (grid[0][0] > t) return false; const seen = new Set([0]), st = [[0, 0]];
+    while (st.length) { const [r, c] = st.pop(); if (r === n - 1 && c === n - 1) return true;
+      for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) if (a >= 0 && b >= 0 && a < n && b < n && !seen.has(a * n + b) && grid[a][b] <= t) { seen.add(a * n + b); st.push([a, b]); } }
+    return false; };
+  let l = 0, r = n * n;
+  while (l < r) { const m = (l + r) >> 1; if (ok(m)) r = m; else l = m + 1; }
+  return l;
+}
+--- tests
+[[[0,2],[1,3]]] => 3
+[[[0,1,2,3,4],[24,23,22,21,5],[12,13,14,15,16],[11,17,18,19,20],[10,9,8,7,6]]] => 16
+[[[0]]] => 0
+--- bgen
+const out=[];for(let t=0;t<50;t++){const n=1+rnd(5);const a=[...Array(n*n).keys()];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}out.push([Array.from({length:n},(_,r)=>a.slice(r*n,r*n+n))]);}return out;
+--- brute
+function swimInWater(grid) {
+  const n = grid.length; const best = grid.map(r => r.map(() => Infinity)); best[0][0] = grid[0][0]; let changed = true;
+  while (changed) { changed = false; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) if (a >= 0 && b >= 0 && a < n && b < n) { const v = Math.max(best[r][c], grid[a][b]); if (v < best[a][b]) { best[a][b] = v; changed = true; } } }
+  return best[n - 1][n - 1];
+}
+--- hint
+Either Dijkstra where a path costs its highest cell, or binary search the time t and check reachability with DFS.
+
+### alien-dictionary | Advanced graphs | H | alien-dictionary
+sig: alienOrder(words)
+> <code>words</code> are sorted in an unknown alphabet. Return a string of all the letters used, in an order consistent with that sorting (any valid order is accepted), or <code>""</code> if no order works.
+--- solution
+function alienOrder(words) {
+  const g = new Map(), indeg = new Map();
+  for (const w of words) for (const c of w) { if (!g.has(c)) { g.set(c, new Set()); indeg.set(c, 0); } }
+  for (let i = 0; i + 1 < words.length; i++) {
+    const a = words[i], b = words[i + 1], m = Math.min(a.length, b.length); let j = 0;
+    while (j < m && a[j] === b[j]) j++;
+    if (j === m) { if (a.length > b.length) return ""; continue; }
+    if (!g.get(a[j]).has(b[j])) { g.get(a[j]).add(b[j]); indeg.set(b[j], indeg.get(b[j]) + 1); }
+  }
+  const q = [...indeg.keys()].filter(c => !indeg.get(c)), out = [];
+  while (q.length) { const c = q.shift(); out.push(c); for (const d of g.get(c)) { indeg.set(d, indeg.get(d) - 1); if (!indeg.get(d)) q.push(d); } }
+  return out.length === g.size ? out.join("") : "";
+}
+--- check
+const w = args[0]; if (expected === "") return out === "";
+if (typeof out !== "string") return false; const letters = new Set(w.join("")); if (out.length !== letters.size || new Set(out).size !== out.length || ![...out].every(c => letters.has(c))) return false;
+const rank = new Map([...out].map((c, i) => [c, i])); const cmp = (a, b) => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return rank.get(a[i]) - rank.get(b[i]); return a.length - b.length; };
+for (let i = 0; i + 1 < w.length; i++) if (cmp(w[i], w[i + 1]) > 0) return false; return true;
+--- tests
+[["wrt","wrf","er","ett","rftt"]] => "wertf"
+[["z","x"]] => "zx"
+[["z","x","z"]] => ""
+[["abc","ab"]] => ""
+--- bgen
+const out=[];for(let t=0;t<150;t++){const ord=[..."abcd"];for(let i=3;i>0;i--){const j=rnd(i+1);[ord[i],ord[j]]=[ord[j],ord[i]];}const R=new Map(ord.map((c,i)=>[c,i]));const ws=[];const m=2+rnd(5);for(let i=0;i<m;i++){let s="";const L=1+rnd(3);for(let j=0;j<L;j++)s+=ord[rnd(4)];ws.push(s);}if(rnd(4))ws.sort((a,b)=>{for(let i=0;i<Math.min(a.length,b.length);i++)if(a[i]!==b[i])return R.get(a[i])-R.get(b[i]);return a.length-b.length;});out.push([ws]);}return out;
+--- brute
+function alienOrder(words) {
+  const letters = [...new Set(words.join(""))]; const perms = []; const go = (rest, cur) => { if (!rest.length) { perms.push(cur); return; } rest.forEach((x, i) => go(rest.filter((_, j) => j !== i), cur + x)); }; go(letters, "");
+  for (const p of perms) { const rank = new Map([...p].map((c, i) => [c, i])); const cmp = (a, b) => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return rank.get(a[i]) - rank.get(b[i]); return a.length - b.length; };
+    let ok = true; for (let i = 0; i + 1 < words.length; i++) if (cmp(words[i], words[i + 1]) > 0) { ok = false; break; } if (ok) return p; }
+  return "";
+}
+--- hint
+Each adjacent pair of words gives at most one rule: the first differing letters. Topologically sort the letters. Watch for a word followed by its own prefix: that’s invalid.
+
+### min-effort-path | Advanced graphs | M | path-with-minimum-effort
+sig: minimumEffortPath(heights)
+> A path’s effort is its largest height difference between consecutive cells (up/down/left/right). Return the smallest effort to get from the top-left to the bottom-right.
+--- solution
+function minimumEffortPath(h) {
+  const R = h.length, C = h[0].length;
+  const ok = lim => { const seen = new Set([0]), st = [[0, 0]];
+    while (st.length) { const [r, c] = st.pop(); if (r === R - 1 && c === C - 1) return true;
+      for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) if (a >= 0 && b >= 0 && a < R && b < C && !seen.has(a * C + b) && Math.abs(h[a][b] - h[r][c]) <= lim) { seen.add(a * C + b); st.push([a, b]); } }
+    return false; };
+  let l = 0, r = 1e6;
+  while (l < r) { const m = (l + r) >> 1; if (ok(m)) r = m; else l = m + 1; }
+  return l;
+}
+--- tests
+[[[1,2,2],[3,8,2],[5,3,5]]] => 2
+[[[1,2,3],[3,8,4],[5,3,5]]] => 1
+[[[1,2,1,1,1],[1,2,1,2,1],[1,2,1,2,1],[1,2,1,2,1],[1,1,1,2,1]]] => 0
+--- bgen
+const out=[];for(let t=0;t<50;t++){const R=1+rnd(5),C=1+rnd(5);out.push([Array.from({length:R},()=>Array.from({length:C},()=>rnd(10)))]);}return out;
+--- gen
+const out=[];for(let t=0;t<2;t++)out.push([Array.from({length:100},()=>Array.from({length:100},()=>rnd(1e6)))]);return out;
+--- brute
+function minimumEffortPath(h) {
+  const R = h.length, C = h[0].length, best = h.map(r => r.map(() => Infinity)); best[0][0] = 0; let changed = true;
+  while (changed) { changed = false; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (const [a, b] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]]) if (a >= 0 && b >= 0 && a < R && b < C) { const v = Math.max(best[r][c], Math.abs(h[a][b] - h[r][c])); if (v < best[a][b]) { best[a][b] = v; changed = true; } } }
+  return best[R - 1][C - 1];
+}
+--- hint
+Binary search the allowed step and check reachability with DFS, or run Dijkstra where a path costs its biggest step.
+
+### critical-connections | Advanced graphs | H | critical-connections-in-a-network
+sig: criticalConnections(n, connections)
+cmp: nested
+> Return every edge whose removal disconnects the network (a bridge). Any order, and each edge’s two ends in any order.
+--- solution
+function criticalConnections(n, connections) {
+  const g = Array.from({ length: n }, () => []); connections.forEach(([a, b], i) => { g[a].push([b, i]); g[b].push([a, i]); });
+  const disc = Array(n).fill(-1), low = Array(n).fill(0), out = []; let t = 0;
+  const go = (u, pe) => { disc[u] = low[u] = t++;
+    for (const [v, e] of g[u]) { if (e === pe) continue; if (disc[v] === -1) { go(v, e); low[u] = Math.min(low[u], low[v]); if (low[v] > disc[u]) out.push([u, v]); } else low[u] = Math.min(low[u], disc[v]); } };
+  for (let i = 0; i < n; i++) if (disc[i] === -1) go(i, -1);
+  return out;
+}
+--- tests
+[4,[[0,1],[1,2],[2,0],[1,3]]] => [[1,3]]
+[2,[[0,1]]] => [[0,1]]
+[3,[[0,1],[1,2],[2,0]]] => []
+--- bgen
+const out=[];for(let t=0;t<80;t++){const n=2+rnd(6);const e=[];for(let i=1;i<n;i++)e.push([rnd(i),i]);const extra=rnd(3);for(let k=0;k<extra;k++){const a=rnd(n),b=rnd(n);if(a!==b&&!e.some(([x,y])=>(x===a&&y===b)||(x===b&&y===a)))e.push([a,b]);}out.push([n,e]);}return out;
+--- brute
+function criticalConnections(n, cons) {
+  const comps = skip => { const p = [...Array(n).keys()], f = x => p[x] === x ? x : f(p[x]); cons.forEach((e, i) => { if (i !== skip) p[f(e[0])] = f(e[1]); }); return new Set(p.map((_, i) => f(i))).size; };
+  const base = comps(-1); return cons.filter((_, i) => comps(i) > base);
+}
+--- hint
+Tarjan’s bridge algorithm: record discovery times and the lowest time reachable from each subtree. Edge u–v is a bridge if low[v] > disc[u].

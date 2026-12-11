@@ -1,0 +1,665 @@
+### num-islands | Graphs | M | number-of-islands
+sig: numIslands(grid)
+> The grid holds "1" (land) and "0" (water). Count the islands: groups of land connected up, down, left or right.
+--- solution
+function numIslands(grid) {
+  const g = grid.map(r => [...r]), R = g.length, C = g[0].length;
+  let n = 0;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    if (g[r][c] !== "1") continue;
+    n++;
+    const st = [[r, c]]; g[r][c] = "0";
+    while (st.length) {
+      const [x, y] = st.pop();
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const a = x + dx, b = y + dy;
+        if (a >= 0 && b >= 0 && a < R && b < C && g[a][b] === "1") { g[a][b] = "0"; st.push([a, b]); }
+      }
+    }
+  }
+  return n;
+}
+--- tests
+[[["1","1","1","1","0"],["1","1","0","1","0"],["1","1","0","0","0"],["0","0","0","0","0"]]] => 1
+[[["1","1","0","0","0"],["1","1","0","0","0"],["0","0","1","0","0"],["0","0","0","1","1"]]] => 3
+[[["0"]]] => 0
+--- gen
+return [[Array.from({length:300},()=>Array.from({length:300},()=>rnd(10)<4?"1":"0"))]];
+--- hint
+Scan every cell; each unvisited land cell starts a new island, and a DFS/BFS sinks all land connected to it.
+
+### max-area-island | Graphs | M | max-area-of-island
+sig: maxAreaOfIsland(grid)
+> The grid holds 1 (land) and 0 (water). Return the area of the largest island (4-directional), or 0.
+--- solution
+function maxAreaOfIsland(grid) {
+  const g = grid.map(r => [...r]), R = g.length, C = g[0].length;
+  let best = 0;
+  const dfs = (r, c) => (r < 0 || c < 0 || r >= R || c >= C || !g[r][c]) ? 0 : (g[r][c] = 0, 1 + dfs(r+1,c) + dfs(r-1,c) + dfs(r,c+1) + dfs(r,c-1));
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) best = Math.max(best, dfs(r, c));
+  return best;
+}
+--- tests
+[[[0,0,1,0,0],[0,1,1,1,0],[0,0,1,0,0],[1,1,0,0,0]]] => 5
+[[[0,0,0]]] => 0
+[[[1,1],[1,0]]] => 3
+--- hint
+DFS from each land cell, counting and sinking cells as you go; keep the largest count.
+
+### rotting-oranges | Graphs | M | rotting-oranges
+sig: orangesRotting(grid)
+> 0 = empty, 1 = fresh, 2 = rotten. Each minute, rotten oranges rot their 4 neighbours. Return the minutes until no fresh orange remains, or −1 if impossible.
+--- solution
+function orangesRotting(grid) {
+  const g = grid.map(r => [...r]), R = g.length, C = g[0].length;
+  let q = [], fresh = 0, mins = 0;
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { if (g[r][c] === 2) q.push([r, c]); if (g[r][c] === 1) fresh++; }
+  while (q.length && fresh) {
+    const next = [];
+    for (const [r, c] of q) for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const a = r + dr, b = c + dc;
+      if (a >= 0 && b >= 0 && a < R && b < C && g[a][b] === 1) { g[a][b] = 2; fresh--; next.push([a, b]); }
+    }
+    q = next; mins++;
+  }
+  return fresh ? -1 : mins;
+}
+--- tests
+[[[2,1,1],[1,1,0],[0,1,1]]] => 4
+[[[2,1,1],[0,1,1],[1,0,1]]] => -1
+[[[0,2]]] => 0
+--- hint
+Multi-source BFS: start with every rotten orange in the queue and count levels.
+
+### course-schedule | Graphs | M | course-schedule
+sig: canFinish(numCourses, prerequisites)
+> <code>[a, b]</code> means course b must come before a. Can you finish all courses (is there no cycle)?
+--- solution
+function canFinish(n, pre) {
+  const indeg = new Array(n).fill(0), adj = Array.from({ length: n }, () => []);
+  for (const [a, b] of pre) { adj[b].push(a); indeg[a]++; }
+  const q = []; for (let i = 0; i < n; i++) if (!indeg[i]) q.push(i);
+  let done = 0;
+  while (q.length) { const x = q.pop(); done++; for (const y of adj[x]) if (--indeg[y] === 0) q.push(y); }
+  return done === n;
+}
+--- tests
+[2,[[1,0]]] => true
+[2,[[1,0],[0,1]]] => false
+[3,[[1,0],[2,1]]] => true
+--- hint
+Kahn’s algorithm: repeatedly take courses with no remaining prerequisites. If some are never taken, there’s a cycle.
+
+### course-order | Graphs | M | course-schedule-ii
+sig: findOrder(numCourses, prerequisites)
+> Return any valid order to take all courses, or [] if impossible.
+--- solution
+function findOrder(n, pre) {
+  const indeg = new Array(n).fill(0), adj = Array.from({ length: n }, () => []);
+  for (const [a, b] of pre) { adj[b].push(a); indeg[a]++; }
+  const q = [], out = []; for (let i = 0; i < n; i++) if (!indeg[i]) q.push(i);
+  while (q.length) { const x = q.shift(); out.push(x); for (const y of adj[x]) if (--indeg[y] === 0) q.push(y); }
+  return out.length === n ? out : [];
+}
+--- check
+const [n, pre] = args;
+if (!Array.isArray(out)) return false;
+if (!expected.length) return out.length === 0;
+if (out.length !== n || new Set(out).size !== n) return false;
+const pos = {}; out.forEach((c, i) => pos[c] = i);
+return pre.every(([a, b]) => pos[b] < pos[a]);
+--- tests
+[2,[[1,0]]] => [0,1]
+[4,[[1,0],[2,0],[3,1],[3,2]]] => [0,1,2,3]
+[2,[[0,1],[1,0]]] => []
+--- hint
+Topological sort (Kahn’s BFS or DFS post-order). Any order that respects every prerequisite is accepted.
+
+### pacific-atlantic | Graphs | M | pacific-atlantic-water-flow
+sig: pacificAtlantic(heights)
+cmp: unordered
+> Water flows to neighbours of equal or lower height. The Pacific touches the top and left edges, the Atlantic the bottom and right. Return all cells [r, c] that can reach both oceans.
+--- solution
+function pacificAtlantic(h) {
+  const R = h.length, C = h[0].length;
+  const flood = starts => {
+    const seen = Array.from({ length: R }, () => new Array(C).fill(false)), st = [...starts];
+    for (const [r, c] of st) seen[r][c] = true;
+    while (st.length) {
+      const [r, c] = st.pop();
+      for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const a = r + dr, b = c + dc;
+        if (a >= 0 && b >= 0 && a < R && b < C && !seen[a][b] && h[a][b] >= h[r][c]) { seen[a][b] = true; st.push([a, b]); }
+      }
+    }
+    return seen;
+  };
+  const p = [], a = [];
+  for (let r = 0; r < R; r++) { p.push([r, 0]); a.push([r, C - 1]); }
+  for (let c = 0; c < C; c++) { p.push([0, c]); a.push([R - 1, c]); }
+  const P = flood(p), A = flood(a), out = [];
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (P[r][c] && A[r][c]) out.push([r, c]);
+  return out;
+}
+--- tests
+[[[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]]] => [[0,4],[1,3],[1,4],[2,2],[3,0],[3,1],[4,0]]
+[[[1]]] => [[0,0]]
+--- hint
+Search backwards from each ocean’s edge, moving uphill. Cells reached from both oceans are the answer.
+
+### connected-components | Graphs | M | number-of-connected-components-in-an-undirected-graph
+sig: countComponents(n, edges)
+> Return the number of connected components in an undirected graph of n nodes.
+--- solution
+function countComponents(n, edges) {
+  const p = Array.from({ length: n }, (_, i) => i);
+  const find = x => { while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; } return x; };
+  let comps = n;
+  for (const [a, b] of edges) { const x = find(a), y = find(b); if (x !== y) { p[x] = y; comps--; } }
+  return comps;
+}
+--- tests
+[5,[[0,1],[1,2],[3,4]]] => 2
+[5,[[0,1],[1,2],[2,3],[3,4]]] => 1
+[3,[]] => 3
+--- gen
+const n=100000,e=[];for(let i=0;i<60000;i++)e.push([rnd(n),rnd(n)]);return [[n,e]];
+--- hint
+Union-find: start with n components and subtract one each time an edge joins two different sets.
+
+### redundant-connection | Graphs | M | redundant-connection
+sig: findRedundantConnection(edges)
+> A tree on nodes 1..n had one extra edge added. Return the edge that can be removed to leave a tree; if several, the one that appears last.
+--- solution
+function findRedundantConnection(edges) {
+  const p = Array.from({ length: edges.length + 1 }, (_, i) => i);
+  const find = x => { while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; } return x; };
+  for (const [a, b] of edges) { const x = find(a), y = find(b); if (x === y) return [a, b]; p[x] = y; }
+}
+--- tests
+[[[1,2],[1,3],[2,3]]] => [2,3]
+[[[1,2],[2,3],[3,4],[1,4],[1,5]]] => [1,4]
+--- hint
+Add edges with union-find; the first edge whose ends are already connected creates the cycle.
+
+### network-delay | Advanced graphs | M | network-delay-time
+sig: networkDelayTime(times, n, k)
+> <code>times[i] = [u, v, w]</code> is a directed edge taking w time. A signal starts at node k (nodes 1..n). Return the time for all nodes to receive it, or −1.
+--- solution
+function networkDelayTime(times, n, k) {
+  const adj = Array.from({ length: n + 1 }, () => []);
+  for (const [u, v, w] of times) adj[u].push([v, w]);
+  const dist = new Array(n + 1).fill(Infinity); dist[k] = 0;
+  const done = new Array(n + 1).fill(false);
+  for (let it = 0; it < n; it++) {
+    let u = -1;
+    for (let i = 1; i <= n; i++) if (!done[i] && (u === -1 || dist[i] < dist[u])) u = i;
+    if (dist[u] === Infinity) break;
+    done[u] = true;
+    for (const [v, w] of adj[u]) dist[v] = Math.min(dist[v], dist[u] + w);
+  }
+  const ans = Math.max(...dist.slice(1));
+  return ans === Infinity ? -1 : ans;
+}
+--- tests
+[[[2,1,1],[2,3,1],[3,4,1]],4,2] => 2
+[[[1,2,1]],2,1] => 1
+[[[1,2,1]],2,2] => -1
+--- hint
+Dijkstra from k (a min-heap in real code); the answer is the largest shortest distance.
+
+### min-cost-points | Advanced graphs | M | min-cost-to-connect-all-points
+sig: minCostConnectPoints(points)
+> The cost to connect two points is their Manhattan distance. Return the minimum total cost to connect all points.
+--- solution
+function minCostConnectPoints(pts) {
+  const n = pts.length, dist = new Array(n).fill(Infinity), used = new Array(n).fill(false);
+  dist[0] = 0; let total = 0;
+  for (let it = 0; it < n; it++) {
+    let u = -1;
+    for (let i = 0; i < n; i++) if (!used[i] && (u === -1 || dist[i] < dist[u])) u = i;
+    used[u] = true; total += dist[u];
+    for (let v = 0; v < n; v++) if (!used[v]) dist[v] = Math.min(dist[v], Math.abs(pts[u][0] - pts[v][0]) + Math.abs(pts[u][1] - pts[v][1]));
+  }
+  return total;
+}
+--- tests
+[[[0,0],[2,2],[3,10],[5,2],[7,0]]] => 20
+[[[3,12],[-2,5],[-4,1]]] => 18
+[[[0,0]]] => 0
+--- gen
+return [[Array.from({length:1000},()=>[rnd(20001)-10000,rnd(20001)-10000])]];
+--- hint
+Minimum spanning tree. Prim’s with an O(n²) array is ideal for a complete graph; Kruskal works too.
+
+### cheapest-flights | Advanced graphs | M | cheapest-flights-within-k-stops
+sig: findCheapestPrice(n, flights, src, dst, k)
+> Find the cheapest price from src to dst using at most k stops (k + 1 flights), or −1.
+--- solution
+function findCheapestPrice(n, flights, src, dst, k) {
+  let d = new Array(n).fill(Infinity); d[src] = 0;
+  for (let i = 0; i <= k; i++) {
+    const nd = [...d];
+    for (const [u, v, w] of flights) if (d[u] + w < nd[v]) nd[v] = d[u] + w;
+    d = nd;
+  }
+  return d[dst] === Infinity ? -1 : d[dst];
+}
+--- tests
+[4,[[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]],0,3,1] => 700
+[3,[[0,1,100],[1,2,100],[0,2,500]],0,2,1] => 200
+[3,[[0,1,100],[1,2,100],[0,2,500]],0,2,0] => 500
+--- hint
+Bellman–Ford limited to k + 1 rounds; copy the distances each round so one round uses only one more flight.
+
+### climbing-stairs | DP 1D | E | climbing-stairs
+sig: climbStairs(n)
+> You can climb 1 or 2 steps at a time. In how many distinct ways can you reach step n?
+--- solution
+function climbStairs(n) { let a = 1, b = 1; for (let i = 0; i < n; i++) [a, b] = [b, a + b]; return a; }
+--- tests
+[2] => 2
+[3] => 3
+[10] => 89
+--- hint
+ways(n) = ways(n − 1) + ways(n − 2): it’s Fibonacci. Keep only the last two values.
+
+### house-robber | DP 1D | M | house-robber
+sig: rob(nums)
+> You can’t rob two adjacent houses. Return the maximum amount you can rob.
+--- solution
+function rob(nums) { let a = 0, b = 0; for (const x of nums) [a, b] = [b, Math.max(b, a + x)]; return b; }
+--- tests
+[[1,2,3,1]] => 4
+[[2,7,9,3,1]] => 12
+[[2,1,1,2]] => 4
+--- hint
+best(i) = max(best(i − 1), best(i − 2) + nums[i]).
+
+### house-robber-ii | DP 1D | M | house-robber-ii
+sig: robCircle(nums)
+> Same as House Robber, but the houses are in a circle, so the first and last are neighbours.
+--- solution
+function robCircle(nums) {
+  if (nums.length === 1) return nums[0];
+  const line = arr => { let a = 0, b = 0; for (const x of arr) [a, b] = [b, Math.max(b, a + x)]; return b; };
+  return Math.max(line(nums.slice(1)), line(nums.slice(0, -1)));
+}
+--- tests
+[[2,3,2]] => 3
+[[1,2,3,1]] => 4
+[[1,2,3]] => 3
+--- hint
+Either skip the first house or skip the last one; solve both straight lines and take the max.
+
+### coin-change | DP 1D | M | coin-change
+sig: coinChange(coins, amount)
+> Return the fewest coins that make up <code>amount</code> (unlimited coins of each value), or −1.
+--- solution
+function coinChange(coins, amount) {
+  const dp = new Array(amount + 1).fill(Infinity); dp[0] = 0;
+  for (let a = 1; a <= amount; a++) for (const c of coins) if (c <= a) dp[a] = Math.min(dp[a], dp[a - c] + 1);
+  return dp[amount] === Infinity ? -1 : dp[amount];
+}
+--- tests
+[[1,2,5],11] => 3
+[[2],3] => -1
+[[1],0] => 0
+--- gen
+return [[[186,419,83,408],6249]];
+--- hint
+dp[a] = 1 + min(dp[a − coin]) over coins. Greedy (largest coin first) fails for some coin sets.
+
+### lis | DP 1D | M | longest-increasing-subsequence
+sig: lengthOfLIS(nums)
+> Return the length of the longest strictly increasing subsequence.
+--- solution
+function lengthOfLIS(nums) {
+  const tails = [];
+  for (const x of nums) {
+    let lo = 0, hi = tails.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (tails[m] < x) lo = m + 1; else hi = m; }
+    tails[lo] = x;
+  }
+  return tails.length;
+}
+--- tests
+[[10,9,2,5,3,7,101,18]] => 4
+[[0,1,0,3,2,3]] => 4
+[[7,7,7,7]] => 1
+--- gen
+return [[Array.from({length:100000},()=>rnd(1000000))]];
+--- hint
+O(n²) DP works; for O(n log n) keep tails[k] = smallest possible tail of an increasing subsequence of length k + 1 and binary search into it.
+
+### word-break | DP 1D | M | word-break
+sig: wordBreak(s, wordDict)
+> Can <code>s</code> be split into a sequence of dictionary words (words may be reused)?
+--- solution
+function wordBreak(s, dict) {
+  const words = new Set(dict), dp = new Array(s.length + 1).fill(false); dp[0] = true;
+  for (let i = 1; i <= s.length; i++) for (let j = 0; j < i && !dp[i]; j++) if (dp[j] && words.has(s.slice(j, i))) dp[i] = true;
+  return dp[s.length];
+}
+--- tests
+["leetcode",["leet","code"]] => true
+["applepenapple",["apple","pen"]] => true
+["catsandog",["cats","dog","sand","and","cat"]] => false
+--- hint
+dp[i] is true if some j < i has dp[j] true and s[j..i) in the dictionary.
+
+### decode-ways | DP 1D | M | decode-ways
+sig: numDecodings(s)
+> Letters are encoded A=1 … Z=26. Count the ways to decode a digit string.
+--- solution
+function numDecodings(s) {
+  let a = 1, b = s[0] === "0" ? 0 : 1;
+  for (let i = 1; i < s.length; i++) {
+    let c = s[i] !== "0" ? b : 0;
+    const two = Number(s.slice(i - 1, i + 1));
+    if (s[i - 1] !== "0" && two <= 26) c += a;
+    [a, b] = [b, c];
+  }
+  return b;
+}
+--- tests
+["12"] => 2
+["226"] => 3
+["06"] => 0
+--- hint
+ways(i) = ways(i − 1) if digit i is 1–9, plus ways(i − 2) if the last two digits form 10–26.
+
+### max-product-subarray | DP 1D | M | maximum-product-subarray
+sig: maxProduct(nums)
+> Return the largest product of a contiguous subarray.
+--- solution
+function maxProduct(nums) {
+  let hi = nums[0], lo = nums[0], best = nums[0];
+  for (let i = 1; i < nums.length; i++) {
+    const x = nums[i], cand = [x, hi * x, lo * x];
+    hi = Math.max(...cand); lo = Math.min(...cand); best = Math.max(best, hi);
+  }
+  return best;
+}
+--- tests
+[[2,3,-2,4]] => 6
+[[-2,0,-1]] => 0
+[[-2,3,-4]] => 24
+--- hint
+Track both the max and min product ending here: a negative number swaps them.
+
+### unique-paths | DP 2D | M | unique-paths
+sig: uniquePaths(m, n)
+> A robot moves only right or down on an m×n grid from the top-left to the bottom-right. Count the paths.
+--- solution
+function uniquePaths(m, n) {
+  const row = new Array(n).fill(1);
+  for (let i = 1; i < m; i++) for (let j = 1; j < n; j++) row[j] += row[j - 1];
+  return row[n - 1];
+}
+--- tests
+[3,7] => 28
+[3,2] => 3
+[1,1] => 1
+--- hint
+paths(r, c) = paths(r − 1, c) + paths(r, c − 1). One row of memory is enough.
+
+### lcs | DP 2D | M | longest-common-subsequence
+sig: longestCommonSubsequence(a, b)
+> Return the length of the longest subsequence common to both strings.
+--- solution
+function longestCommonSubsequence(a, b) {
+  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+  return dp[a.length][b.length];
+}
+--- tests
+["abcde","ace"] => 3
+["abc","abc"] => 3
+["abc","def"] => 0
+--- hint
+If the last characters match, take 1 + LCS of both prefixes; otherwise the better of dropping one character from either string.
+
+### edit-distance | DP 2D | H | edit-distance
+sig: minDistance(a, b)
+> Return the fewest single-character inserts, deletes or replaces needed to turn <code>a</code> into <code>b</code>.
+--- solution
+function minDistance(a, b) {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => i === 0 ? j : j === 0 ? i : 0));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+  return dp[a.length][b.length];
+}
+--- tests
+["horse","ros"] => 3
+["intention","execution"] => 5
+["","abc"] => 3
+--- hint
+dp[i][j] = edits for prefixes a[0..i) and b[0..j). Match → diagonal; otherwise 1 + min(delete, insert, replace).
+
+### partition-equal | DP 2D | M | partition-equal-subset-sum
+sig: canPartition(nums)
+> Can the array be split into two subsets with equal sums?
+--- solution
+function canPartition(nums) {
+  const total = nums.reduce((a, b) => a + b, 0);
+  if (total % 2) return false;
+  const half = total / 2, dp = new Array(half + 1).fill(false); dp[0] = true;
+  for (const x of nums) for (let s = half; s >= x; s--) dp[s] = dp[s] || dp[s - x];
+  return dp[half];
+}
+--- tests
+[[1,5,11,5]] => true
+[[1,2,3,5]] => false
+[[2,2]] => true
+--- hint
+Look for a subset summing to total / 2: 0/1 knapsack over sums, iterating sums downwards so each number is used once.
+
+### coin-change-ii | DP 2D | M | coin-change-ii
+sig: change(amount, coins)
+> Count the combinations of coins (unlimited of each) that make <code>amount</code>. Order doesn’t matter.
+--- solution
+function change(amount, coins) {
+  const dp = new Array(amount + 1).fill(0); dp[0] = 1;
+  for (const c of coins) for (let a = c; a <= amount; a++) dp[a] += dp[a - c];
+  return dp[amount];
+}
+--- tests
+[5,[1,2,5]] => 4
+[3,[2]] => 0
+[10,[10]] => 1
+--- hint
+Loop coins on the outside and amounts inside, so each combination is counted once regardless of order.
+
+### max-subarray | Greedy | M | maximum-subarray
+sig: maxSubArray(nums)
+> Return the largest sum of a non-empty contiguous subarray.
+--- solution
+function maxSubArray(nums) {
+  let cur = nums[0], best = nums[0];
+  for (let i = 1; i < nums.length; i++) { cur = Math.max(nums[i], cur + nums[i]); best = Math.max(best, cur); }
+  return best;
+}
+--- tests
+[[-2,1,-3,4,-1,2,1,-5,4]] => 6
+[[1]] => 1
+[[5,4,-1,7,8]] => 23
+--- hint
+Kadane’s algorithm: extend the current subarray or restart at this element, whichever is larger.
+
+### jump-game | Greedy | M | jump-game
+sig: canJump(nums)
+> Each value is your maximum jump length from that index. Can you reach the last index from the first?
+--- solution
+function canJump(nums) {
+  let reach = 0;
+  for (let i = 0; i < nums.length; i++) { if (i > reach) return false; reach = Math.max(reach, i + nums[i]); }
+  return true;
+}
+--- tests
+[[2,3,1,1,4]] => true
+[[3,2,1,0,4]] => false
+[[0]] => true
+--- hint
+Track the furthest reachable index; if you ever stand beyond it, you’re stuck.
+
+### jump-game-ii | Greedy | M | jump-game-ii
+sig: jump(nums)
+> Return the minimum jumps to reach the last index (it’s always reachable).
+--- solution
+function jump(nums) {
+  let jumps = 0, end = 0, far = 0;
+  for (let i = 0; i < nums.length - 1; i++) { far = Math.max(far, i + nums[i]); if (i === end) { jumps++; end = far; } }
+  return jumps;
+}
+--- tests
+[[2,3,1,1,4]] => 2
+[[2,3,0,1,4]] => 2
+[[0]] => 0
+--- hint
+BFS by ranges: everything reachable with j jumps forms a window; the next window ends at the furthest reach from it.
+
+### merge-intervals | Intervals | M | merge-intervals
+sig: merge(intervals)
+> Merge all overlapping intervals and return them sorted by start.
+--- solution
+function merge(intervals) {
+  const s = [...intervals].sort((a, b) => a[0] - b[0]), out = [];
+  for (const [a, b] of s) { if (out.length && a <= out[out.length - 1][1]) out[out.length - 1][1] = Math.max(out[out.length - 1][1], b); else out.push([a, b]); }
+  return out;
+}
+--- tests
+[[[1,3],[2,6],[8,10],[15,18]]] => [[1,6],[8,10],[15,18]]
+[[[1,4],[4,5]]] => [[1,5]]
+[[[1,4],[0,4]]] => [[0,4]]
+--- hint
+Sort by start; extend the last merged interval while the next one starts before it ends.
+
+### insert-interval | Intervals | M | insert-interval
+sig: insert(intervals, newInterval)
+> Insert an interval into a sorted list of non-overlapping intervals, merging where needed.
+--- solution
+function insert(intervals, nw) {
+  const out = []; let [s, e] = nw, i = 0;
+  while (i < intervals.length && intervals[i][1] < s) out.push(intervals[i++]);
+  while (i < intervals.length && intervals[i][0] <= e) { s = Math.min(s, intervals[i][0]); e = Math.max(e, intervals[i][1]); i++; }
+  out.push([s, e]);
+  return out.concat(intervals.slice(i));
+}
+--- tests
+[[[1,3],[6,9]],[2,5]] => [[1,5],[6,9]]
+[[[1,2],[3,5],[6,7],[8,10],[12,16]],[4,8]] => [[1,2],[3,10],[12,16]]
+[[],[5,7]] => [[5,7]]
+--- hint
+Three phases: copy intervals ending before the new one, merge every overlapping one into it, copy the rest.
+
+### non-overlapping | Intervals | M | non-overlapping-intervals
+sig: eraseOverlapIntervals(intervals)
+> Return the minimum number of intervals to remove so the rest don’t overlap (touching ends are fine).
+--- solution
+function eraseOverlapIntervals(iv) {
+  const s = [...iv].sort((a, b) => a[1] - b[1]); let end = -Infinity, removed = 0;
+  for (const [a, b] of s) { if (a >= end) end = b; else removed++; }
+  return removed;
+}
+--- tests
+[[[1,2],[2,3],[3,4],[1,3]]] => 1
+[[[1,2],[1,2],[1,2]]] => 2
+[[[1,2],[2,3]]] => 0
+--- hint
+Greedy: sort by end time and keep each interval that starts after the last kept one ends.
+
+### meeting-rooms-ii | Intervals | M | meeting-rooms-ii
+sig: minMeetingRooms(intervals)
+> Return the minimum number of rooms needed so no meetings overlap (a meeting ending at t frees its room for one starting at t).
+--- solution
+function minMeetingRooms(iv) {
+  const st = iv.map(x => x[0]).sort((a, b) => a - b), en = iv.map(x => x[1]).sort((a, b) => a - b);
+  let rooms = 0, best = 0, j = 0;
+  for (let i = 0; i < st.length; i++) { while (en[j] <= st[i]) { j++; rooms--; } rooms++; best = Math.max(best, rooms); }
+  return best;
+}
+--- tests
+[[[0,30],[5,10],[15,20]]] => 2
+[[[7,10],[2,4]]] => 1
+[[[1,5],[5,10],[10,15]]] => 1
+--- hint
+Sort starts and ends separately and sweep: a start needs a room, an end at or before it frees one. Or use a min-heap of end times.
+
+### single-number | Bit manipulation | E | single-number
+sig: singleNumber(nums)
+> Every value appears twice except one. Find it in O(n) time and O(1) space.
+--- solution
+function singleNumber(nums) { return nums.reduce((a, b) => a ^ b, 0); }
+--- tests
+[[2,2,1]] => 1
+[[4,1,2,1,2]] => 4
+[[1]] => 1
+--- hint
+x ^ x = 0 and x ^ 0 = x, so XOR-ing everything cancels the pairs.
+
+### counting-bits | Bit manipulation | E | counting-bits
+sig: countBits(n)
+> Return an array where index i holds the number of 1 bits in i, for i = 0..n.
+--- solution
+function countBits(n) { const out = [0]; for (let i = 1; i <= n; i++) out.push(out[i >> 1] + (i & 1)); return out; }
+--- tests
+[2] => [0,1,1]
+[5] => [0,1,1,2,1,2]
+[0] => [0]
+--- hint
+bits(i) = bits(i >> 1) + (i & 1).
+
+### rotate-image | Math & matrix | M | rotate-image
+sig: rotate(matrix)
+> Rotate an n×n matrix 90° clockwise and return it (in-place is the follow-up).
+--- solution
+function rotate(m) {
+  const n = m.length;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) [m[i][j], m[j][i]] = [m[j][i], m[i][j]];
+  for (const row of m) row.reverse();
+  return m;
+}
+--- tests
+[[[1,2,3],[4,5,6],[7,8,9]]] => [[7,4,1],[8,5,2],[9,6,3]]
+[[[1]]] => [[1]]
+[[[1,2],[3,4]]] => [[3,1],[4,2]]
+--- hint
+Transpose (swap across the diagonal), then reverse each row.
+
+### spiral-matrix | Math & matrix | M | spiral-matrix
+sig: spiralOrder(matrix)
+> Return the elements of the matrix in clockwise spiral order.
+--- solution
+function spiralOrder(m) {
+  const out = []; let t = 0, b = m.length - 1, l = 0, r = m[0].length - 1;
+  while (t <= b && l <= r) {
+    for (let j = l; j <= r; j++) out.push(m[t][j]); t++;
+    for (let i = t; i <= b; i++) out.push(m[i][r]); r--;
+    if (t <= b) { for (let j = r; j >= l; j--) out.push(m[b][j]); b--; }
+    if (l <= r) { for (let i = b; i >= t; i--) out.push(m[i][l]); l++; }
+  }
+  return out;
+}
+--- tests
+[[[1,2,3],[4,5,6],[7,8,9]]] => [1,2,3,6,9,8,7,4,5]
+[[[1,2,3,4],[5,6,7,8],[9,10,11,12]]] => [1,2,3,4,8,12,11,10,9,5,6,7]
+[[[1],[2]]] => [1,2]
+--- hint
+Keep four boundaries (top, bottom, left, right) and shrink them after walking each side.
+
+### set-matrix-zeroes | Math & matrix | M | set-matrix-zeroes
+sig: setZeroes(matrix)
+> If a cell is 0, set its whole row and column to 0. Return the matrix (O(1) extra space is the follow-up).
+--- solution
+function setZeroes(m) {
+  const rows = new Set(), cols = new Set();
+  m.forEach((row, i) => row.forEach((v, j) => { if (v === 0) { rows.add(i); cols.add(j); } }));
+  return m.map((row, i) => row.map((v, j) => rows.has(i) || cols.has(j) ? 0 : v));
+}
+--- tests
+[[[1,1,1],[1,0,1],[1,1,1]]] => [[1,0,1],[0,0,0],[1,0,1]]
+[[[0,1,2,0],[3,4,5,2],[1,3,1,5]]] => [[0,0,0,0],[0,4,5,0],[0,3,1,0]]
+--- hint
+Record which rows and columns contain a zero first, then zero them. For O(1) space, use the first row and column as the markers.

@@ -1,0 +1,568 @@
+### prototypes | Prototypes and classes | Prototypal inheritance | /prototype-inheritance, /function-prototype, /native-prototypes, /prototype-methods
+> Objects inherit directly from other objects through a hidden [[Prototype]] link. Classes are built on top of this.
+<p>Every object has a hidden link, <code>[[Prototype]]</code>, to another object (or null). When you read a property that the object doesn’t have, JavaScript follows the link and looks there, then that object’s prototype, and so on: the <b>prototype chain</b>. Writing a property always creates it on the object itself (unless a setter exists up the chain).</p>
+<ul><li>Read the link with <code>Object.getPrototypeOf(obj)</code>; set it at creation with <code>Object.create(proto)</code>. The old <code>__proto__</code> accessor still works but is discouraged.</li>
+<li>Every regular function has a <code>prototype</code> property. <code>new F()</code> sets the new object’s [[Prototype]] to <code>F.prototype</code>. That’s where shared methods live.</li>
+<li>Built-ins work the same way: <code>[] → Array.prototype → Object.prototype → null</code>. That’s why every array has <code>map</code> and every object has <code>hasOwnProperty</code>.</li>
+<li><code>Object.create(null)</code> makes an object with no prototype at all: a clean dictionary.</li></ul>
+```run
+const animal = { eats: true, walk() { return this.name + " walks"; } };
+const dog = Object.create(animal);
+dog.name = "Rex";
+console.log(dog.eats, dog.walk(), Object.hasOwn(dog, "eats"));
+console.log(Object.getPrototypeOf(dog) === animal);
+function Car(brand) { this.brand = brand; }
+Car.prototype.drive = function () { return this.brand + " drives"; };
+const car = new Car("Tata");
+console.log(car.drive(), Object.getPrototypeOf(car) === Car.prototype);
+console.log(Object.getPrototypeOf([]) === Array.prototype, Object.getPrototypeOf(Array.prototype) === Object.prototype);
+const dict = Object.create(null);
+console.log("toString" in dict, "toString" in {});
+```
+<p>Don’t add methods to built-in prototypes (<code>Array.prototype.myThing</code>) in application code; the only accepted case is polyfilling a standard method that’s missing.</p>
+```quiz
+function Person() {}
+Person.prototype.greet = () => "hello";
+const p = new Person();
+Person.prototype = { greet: () => "replaced" };
+const q = new Person();
+console.log(p.greet(), q.greet());
+@@
+- replaced replaced
+* hello replaced
+- hello hello
+- TypeError
+why: p kept a link to the original prototype object. Reassigning Person.prototype only affects objects created afterwards.
+```
+```quiz
+const base = { list: [] };
+const a = Object.create(base);
+const b = Object.create(base);
+a.list.push(1);
+b.count = 5;
+console.log(b.list.length, Object.hasOwn(b, "list"), "count" in base);
+@@
+- 0 false false
+* 1 false false
+- 1 true false
+- 0 true true
+why: a.list reads the array on base (no own list), and push mutates that shared array, so b sees it too. Assigning b.count creates an own property on b, not on base.
+```
+```qa
+Q: Explain the prototype chain.
+A: Each object links to a prototype. Property lookups walk up this chain until found or until null. Methods are shared this way: instances hold data, prototypes hold behaviour.
+Q: __proto__ vs prototype?
+A: prototype is a property of constructor functions; it becomes the [[Prototype]] of objects created with new. __proto__ (or Object.getPrototypeOf) is an object’s own link to its prototype.
+Q: How do you implement inheritance without classes?
+A: Child.prototype = Object.create(Parent.prototype); Child.prototype.constructor = Child; and call Parent.call(this, ...) inside Child.
+```
+```pit
+Storing arrays or objects on a shared prototype (all instances mutate the same one).
+Extending native prototypes.
+```
+
+### classes | Prototypes and classes | Classes: inheritance, static, private and mixins | /class, /class-inheritance, /static-properties-methods, /private-protected-properties-methods, /instanceof, /mixins, /extend-natives
+> class is cleaner syntax over prototypes, plus real differences: strict mode, non-enumerable methods, required new, and true private fields.
+```run
+class Account {
+  static count = 0;                    // on the class itself
+  #balance = 0;                        // truly private: not reachable from outside
+  constructor(owner) { this.owner = owner; Account.count++; }
+  deposit(n) { if (n <= 0) throw new RangeError("Invalid amount"); this.#balance += n; return this; }
+  get balance() { return this.#balance; }
+  static compare(a, b) { return a.balance - b.balance; }
+  toString() { return this.owner + ": ₹" + this.#balance; }
+}
+class Savings extends Account {
+  constructor(owner, rate) {
+    super(owner);                      // must call super before using this
+    this.rate = rate;
+  }
+  addInterest() { return this.deposit(this.balance * this.rate); }
+  toString() { return super.toString() + " @" + this.rate * 100 + "%"; }
+}
+const s = new Savings("Asha", 0.05).deposit(1000).addInterest();
+console.log(String(s), Account.count, s instanceof Account);
+console.log(typeof Account, Object.keys(s), s.balance);
+```
+<ul><li>Methods live on the prototype and are non-enumerable. Class bodies are always strict. Calling a class without <code>new</code> throws. Class declarations are hoisted into the TDZ, like let.</li>
+<li><b>Class fields</b> (<code>count = 0</code>, <code>handle = () =&gt; {}</code>) are created on each instance when the constructor runs. Arrow fields keep <code>this</code> bound, at the cost of one function per instance.</li>
+<li><b>#private</b> fields and methods are enforced by the language; the old <code>_underscore</code> convention is only a hint.</li>
+<li><code>super.method()</code> calls the parent’s method; <code>super(...)</code> calls the parent constructor.</li>
+<li><code>instanceof</code> walks the prototype chain (customisable with <code>Symbol.hasInstance</code>).</li>
+<li>JavaScript has single inheritance. <b>Mixins</b> copy methods in: <code>Object.assign(User.prototype, canSerialize)</code>, or use class-returning functions.</li></ul>
+```quiz
+class A {
+  name = "A";
+  constructor() { this.show(); }
+  show() { console.log("A sees", this.name); }
+}
+class B extends A {
+  name = "B";
+  show() { console.log("B sees", this.name); }
+}
+new B();
+@@
+- A sees A
+- B sees B
+* B sees A
+- A sees B
+why: The parent constructor runs first and calls this.show(), which is B’s override (this is the new B). But B’s field name = "B" is only set after super() returns, so at that moment name is still "A".
+```
+```qa
+Q: Are JavaScript classes real classes?
+A: They’re syntax over prototypes (typeof a class is "function", methods live on Class.prototype), but with real extra rules: strict mode, required new, non-enumerable methods, private # fields, and proper super handling.
+Q: How do you make a method truly private?
+A: #method() {} inside the class. It can’t be accessed or even detected from outside without the class’s own code (use #x in obj inside the class to check).
+Q: Composition vs inheritance?
+A: Prefer composition: build objects from smaller collaborators passed in. Use inheritance only for real "is-a" relationships with stable base behaviour. Deep hierarchies are hard to change.
+```
+```pit
+Calling overridable methods from a constructor.
+Using arrow class fields for every method (memory per instance, can’t be overridden via super).
+Forgetting super() in a subclass constructor.
+```
+
+### errors | Error handling | try/catch/finally and custom errors | /try-catch, /custom-errors
+> Errors are objects that travel up the call stack. Catch them where you can actually do something useful.
+<ul><li><code>try/catch</code> only catches errors thrown <b>synchronously</b> inside the try. A callback that throws later (setTimeout, event handler) isn’t caught; with promises, use <code>await</code> inside try or <code>.catch()</code>.</li>
+<li><code>finally</code> always runs, even after return or throw. A <code>return</code> inside finally overrides the earlier return or throw (avoid it).</li>
+<li>Built-in types: Error, TypeError, RangeError, ReferenceError, SyntaxError, AggregateError. Throw Error objects, not strings, to get a stack trace.</li>
+<li>Error <code>cause</code> (<code>new Error("msg", { cause: err })</code>) chains errors without losing the original.</li>
+<li>Global safety nets: <code>window.onerror</code>, <code>unhandledrejection</code> in browsers; <code>process.on("uncaughtException")</code> and <code>"unhandledRejection"</code> in Node (log and exit).</li></ul>
+```run
+class ValidationError extends Error {
+  constructor(field, message) {
+    super(message);
+    this.name = "ValidationError";
+    this.field = field;
+  }
+}
+function parseAge(input) {
+  const n = Number(input);
+  if (!Number.isInteger(n) || n < 0) throw new ValidationError("age", "Age must be a whole number");
+  return n;
+}
+function load(input) {
+  try {
+    return parseAge(input);
+  } catch (err) {
+    if (err instanceof ValidationError) return "Bad " + err.field + ": " + err.message;
+    throw err;                                   // rethrow what you can't handle
+  } finally {
+    console.log("finally runs either way");
+  }
+}
+console.log(load("30"));
+console.log(load("thirty"));
+try { setTimeout(() => { throw new Error("later"); }); } catch { console.log("never printed"); }
+const wrapped = new Error("Order failed", { cause: new Error("DB timeout") });
+console.log(wrapped.message, "<-", wrapped.cause.message);
+process.on("uncaughtException", e => console.log("global handler caught:", e.message));
+```
+```quiz
+function f() {
+  try { return "try"; }
+  finally { console.log("finally"); }
+}
+console.log(f());
+@@
+- try, finally
+* finally, try
+- finally
+- try
+why: The return value is computed, then finally runs (logging "finally") before the function actually returns "try" to the caller.
+```
+```qa
+Q: Why doesn’t try/catch catch errors in setTimeout or event handlers?
+A: The try block has already finished by the time the callback runs; the callback runs on a fresh call stack. Put the try/catch inside the callback, or use promises with await.
+Q: How should an Express or Node app handle errors?
+A: Validate input and throw typed errors, catch them in one error middleware that maps types to HTTP status codes, log with a request ID, never leak stack traces to clients, and crash-and-restart on truly unexpected errors.
+```
+```pit
+Swallowing errors with empty catch blocks.
+Throwing strings instead of Error objects (no stack trace).
+Catching everything instead of rethrowing errors you can’t handle.
+```
+
+### promises | Async | Callbacks to promises, and chaining | /callbacks, /promise-basics, /promise-chaining, /promisify
+> A promise is an object representing a future value. Chaining with .then turns nested callbacks into a flat sequence.
+<p>Callbacks (“call me when you’re done”) nest badly when steps depend on each other (“callback hell”) and spread error handling everywhere. A <b>promise</b> fixes this. It starts <b>pending</b> and settles once, to either <b>fulfilled</b> (with a value) or <b>rejected</b> (with a reason). Settling again is ignored.</p>
+<ul><li>The executor function passed to <code>new Promise</code> runs <b>immediately and synchronously</b>.</li>
+<li><code>.then(onFulfilled, onRejected)</code>, <code>.catch</code> and <code>.finally</code> always return a <b>new promise</b>, which is what makes chaining work.</li>
+<li>Whatever a <code>.then</code> handler returns becomes the next value. If it returns a promise, the chain waits for it. If it throws, the chain jumps to the next <code>.catch</code>.</li>
+<li>Handlers always run asynchronously (as microtasks), even if the promise is already settled.</li></ul>
+```run
+const wait = (ms, value) => new Promise(resolve => setTimeout(() => resolve(value), ms));
+console.log("1. executor runs now:");
+const p = new Promise((resolve, reject) => {
+  console.log("   inside executor");
+  resolve("first");
+  resolve("ignored");          // a promise settles only once
+});
+p.then(v => { console.log("2.", v); return wait(20, "second"); })
+ .then(v => { console.log("3.", v); throw new Error("boom"); })
+ .then(() => console.log("skipped"))
+ .catch(e => { console.log("4. caught", e.message); return "recovered"; })
+ .finally(() => console.log("5. finally"))
+ .then(v => console.log("6.", v));
+console.log("sync code finishes first");
+```
+<h4>Promisification</h4>
+<p>Wrap callback APIs once and use promises everywhere: <code>util.promisify</code> in Node does this for (err, result) callbacks.</p>
+```run
+function readConfig(cb) { setTimeout(() => cb(null, { port: 8080 }), 10); }
+const promisify = fn => (...args) => new Promise((res, rej) =>
+  fn(...args, (err, result) => err ? rej(err) : res(result)));
+promisify(readConfig)().then(cfg => console.log("port", cfg.port));
+```
+```quiz
+Promise.resolve(1)
+  .then(x => x + 1)
+  .then(x => { throw x * 10; })
+  .catch(x => x + 1)
+  .then(x => console.log(x));
+@@
+- 2
+- 20
+* 21
+- 3
+why: 1 → 2, then throw 20 (thrown values don’t have to be Errors). catch receives 20 and returns 21, which flows into the last then.
+```
+```qa
+Q: What are the three states of a promise?
+A: pending, fulfilled and rejected. Fulfilled and rejected are both "settled", and a settled promise never changes again.
+Q: What is the difference between .then(a, b) and .then(a).catch(b)?
+A: In .then(a, b), b doesn’t catch errors thrown by a. With .then(a).catch(b), b catches rejections from the original promise and errors thrown inside a.
+Q: Write sleep(ms).
+A: const sleep = ms => new Promise(r => setTimeout(r, ms));
+```
+```pit
+Forgetting to return inside .then, so the next step doesn’t wait.
+Nesting .then inside .then instead of returning and chaining.
+Wrapping an existing promise in new Promise (the "explicit construction" anti-pattern).
+```
+
+### promise-api | Async | Promise.all, allSettled, race, any and error handling | /promise-error-handling, /promise-api
+> Four combinators cover almost every “wait for several things” question, and each has different failure behaviour.
+<table><tr><th>Method</th><th>Resolves when</th><th>Rejects when</th><th>Use for</th></tr>
+<tr><td><code>Promise.all</code></td><td>all fulfil (values in input order)</td><td>any one rejects (fail fast)</td><td>loading everything a page needs</td></tr>
+<tr><td><code>Promise.allSettled</code></td><td>all settle (never rejects)</td><td>—</td><td>batch jobs where some may fail</td></tr>
+<tr><td><code>Promise.race</code></td><td>the first settles, either way</td><td>the first settles with an error</td><td>timeouts</td></tr>
+<tr><td><code>Promise.any</code></td><td>the first fulfils</td><td>all reject (AggregateError)</td><td>fastest of several mirrors</td></tr></table>
+<p>Promise.all doesn’t cancel the other requests when one fails; they keep running and their results are ignored. Use an <code>AbortController</code> to actually cancel them.</p>
+```run
+const ok = (ms, v) => new Promise(r => setTimeout(() => r(v), ms));
+const fail = (ms, why) => new Promise((_, j) => setTimeout(() => j(new Error(why)), ms));
+(async () => {
+  console.log(await Promise.all([ok(30, "a"), ok(10, "b")]));
+  try { await Promise.all([ok(30, "a"), fail(10, "b failed")]); } catch (e) { console.log("all:", e.message); }
+  const settled = await Promise.allSettled([ok(10, "a"), fail(5, "nope")]);
+  console.log(settled.map(r => r.status + ":" + (r.value ?? r.reason.message)).join(" "));
+  console.log("race:", await Promise.race([ok(30, "slow"), ok(10, "fast")]));
+  console.log("any:", await Promise.any([fail(5, "x"), ok(20, "first success")]));
+  const timeout = (p, ms) => Promise.race([p, fail(ms, "timeout after " + ms + "ms")]);
+  try { await timeout(ok(100, "late"), 20); } catch (e) { console.log(e.message); }
+})();
+```
+<h4>Implement Promise.all (a classic)</h4>
+```run
+function promiseAll(items) {
+  return new Promise((resolve, reject) => {
+    const results = [];
+    let pending = 0, i = 0;
+    for (const item of items) {
+      const index = i++;
+      pending++;
+      Promise.resolve(item).then(v => {
+        results[index] = v;                // keep input order
+        if (--pending === 0) resolve(results);
+      }, reject);                          // first rejection wins
+    }
+    if (i === 0) resolve([]);              // empty input resolves immediately
+  });
+}
+promiseAll([1, Promise.resolve(2), new Promise(r => setTimeout(() => r(3), 10))]).then(console.log);
+```
+<h4>Unhandled rejections</h4>
+<p>A rejected promise with no handler triggers <code>unhandledrejection</code> in browsers and, in modern Node, crashes the process by default. Always end chains with a catch or await them inside try.</p>
+```quiz
+const p1 = new Promise(r => setTimeout(() => r("one"), 20));
+const p2 = new Promise((_, j) => setTimeout(() => j("two"), 10));
+Promise.race([p1, p2]).then(v => console.log("ok", v), e => console.log("err", e));
+Promise.any([p1, p2]).then(v => console.log("any", v));
+@@
+- ok one, any one
+* err two, any one
+- err two, any two
+- any one, err two
+why: race settles with whichever finishes first — p2 rejects at 10 ms. any ignores rejections and waits for the first success, p1 at 20 ms.
+```
+```qa
+Q: How do you limit concurrency (run at most 3 requests at a time)?
+A: Keep a queue and start up to 3 workers; each worker awaits one task, then takes the next from the queue until it’s empty. Libraries like p-limit do this. Promise.all on 1,000 requests at once can overload servers.
+Q: How do you retry with exponential backoff?
+A: Loop up to N attempts: try await fn(); on failure, await sleep(base * 2 ** attempt + random jitter), and rethrow after the last attempt. Retry only errors that are safe to retry (timeouts, 503), and only idempotent operations.
+```
+```pit
+Promise.all when partial results are acceptable (use allSettled).
+Firing hundreds of requests at once.
+Floating promises nobody awaits or catches.
+```
+
+### event-loop | Async | The event loop, microtasks and macrotasks | /microtask-queue, /event-loop
+> One thread runs your code. The event loop decides what runs next: all microtasks first, then the next macrotask.
+<p>The engine has a <b>call stack</b> (what’s running now) and queues of work waiting to run:</p>
+<ul><li><b>Macrotasks</b> (tasks): the initial script, <code>setTimeout</code>/<code>setInterval</code> callbacks, I/O, UI events, <code>MessageChannel</code>.</li>
+<li><b>Microtasks</b>: promise reactions (<code>then/catch/finally</code>, code after <code>await</code>), <code>queueMicrotask</code>, <code>MutationObserver</code>.</li></ul>
+<p>The loop: run one macrotask to completion → run <b>all</b> microtasks (including ones added during this step) → in browsers, render if needed (styles, layout, paint, after <code>requestAnimationFrame</code> callbacks) → pick the next macrotask. Consequence: a never-ending chain of microtasks blocks rendering and timers completely.</p>
+<p>Node.js has extra phases (timers, poll, check for <code>setImmediate</code>) and <code>process.nextTick</code>, which runs before promise microtasks.</p>
+```run
+console.log("1 script start");
+setTimeout(() => console.log("6 timeout (macrotask)"), 0);
+Promise.resolve()
+  .then(() => console.log("3 promise 1 (microtask)"))
+  .then(() => console.log("5 promise 2"));
+queueMicrotask(() => console.log("4 queueMicrotask"));
+process.nextTick(() => console.log("2.5 nextTick (Node only, before promises)"));
+console.log("2 script end");
+```
+```quiz
+console.log("A");
+setTimeout(() => console.log("B"), 0);
+Promise.resolve().then(() => {
+  console.log("C");
+  setTimeout(() => console.log("D"), 0);
+  Promise.resolve().then(() => console.log("E"));
+});
+console.log("F");
+@@
+- A, B, C, D, E, F
+- A, F, B, C, E, D
+* A, F, C, E, B, D
+- A, C, E, F, B, D
+why: Sync first: A, F. Then all microtasks: C, and the microtask it queues, E. Then macrotasks in order: B (queued first), then D.
+```
+```quiz
+async function one() {
+  console.log("1");
+  await null;
+  console.log("2");
+}
+one();
+new Promise(r => { console.log("3"); r(); }).then(() => console.log("4"));
+console.log("5");
+@@
+- 1, 2, 3, 4, 5
+* 1, 3, 5, 2, 4
+- 1, 3, 5, 4, 2
+- 3, 1, 5, 2, 4
+why: An async function runs synchronously until its first await (1). The promise executor is synchronous (3). Then 5. Microtasks run in the order they were queued: the rest of one() (2), then the then callback (4).
+```
+```qa
+Q: Explain the event loop.
+A: JavaScript runs one task at a time on a single thread. Async APIs hand work to the browser/Node and queue a callback when done. When the call stack is empty, the loop runs all pending microtasks (promises), lets the browser render, then takes the next macrotask (timer, event, I/O). Long synchronous work blocks everything, including rendering.
+Q: Why does a long loop freeze the page?
+A: The loop occupies the only thread, so events, timers and rendering can’t run until it finishes. Split the work into chunks (setTimeout, scheduler.yield) or move it to a Web Worker.
+Q: setTimeout(fn, 0) vs Promise.resolve().then(fn)?
+A: The promise callback is a microtask and runs first, right after the current code. setTimeout is a macrotask and runs after all microtasks and possibly a render.
+```
+```pit
+Heavy work in promise chains (still blocks: microtasks run on the main thread too).
+Recursive microtasks that starve timers and rendering.
+```
+
+### async-await | Async | async/await | /async-await
+> async/await is syntax over promises: an async function always returns a promise, and await pauses only that function.
+<ul><li>An <code>async</code> function always returns a promise: returning a value fulfils it, throwing rejects it.</li>
+<li><code>await p</code> pauses the async function until p settles, without blocking the thread; the rest of the function continues as a microtask.</li>
+<li>Errors: wrap awaits in <code>try/catch</code>, or attach <code>.catch</code> to the call.</li>
+<li><b>Sequential vs parallel</b>: <code>await a(); await b();</code> runs one after the other. Start both first, then await <code>Promise.all</code> to run them in parallel.</li>
+<li><code>for await (const x of stream)</code> consumes async iterables; top-level await works in ES modules.</li>
+<li>Array methods don’t await: <code>arr.forEach(async ...)</code> fires everything and returns immediately. Use <code>for...of</code> (sequential) or <code>Promise.all(arr.map(async ...))</code> (parallel).</li></ul>
+```run
+const fetchUser = id => new Promise(r => setTimeout(() => r({ id, name: "user" + id }), 50));
+async function sequential() {
+  const t = Date.now();
+  const a = await fetchUser(1);
+  const b = await fetchUser(2);
+  return [a.name, b.name, Date.now() - t >= 100 ? "~100ms" : "fast"];
+}
+async function parallel() {
+  const t = Date.now();
+  const [a, b] = await Promise.all([fetchUser(1), fetchUser(2)]);
+  return [a.name, b.name, Date.now() - t < 100 ? "~50ms" : "slow"];
+}
+async function main() {
+  console.log(await sequential());
+  console.log(await parallel());
+  try {
+    await (async () => { throw new Error("failed inside"); })();
+  } catch (e) { console.log("caught:", e.message); }
+  const results = [];
+  [3, 1, 2].forEach(async n => { await new Promise(r => setTimeout(r, n * 10)); results.push(n); });
+  console.log("forEach returned, results so far:", results.length);
+}
+main();
+```
+```quiz
+async function f() { return 1; }
+const r = f();
+console.log(typeof r, r instanceof Promise);
+r.then(v => console.log(v));
+@@
+- number false, 1
+* object true, 1
+- object true, undefined
+- number true, 1
+why: An async function always returns a promise, even if you return a plain value. The value arrives through then.
+```
+```qa
+Q: What happens if you forget await?
+A: You get a pending promise instead of the value; errors from it become unhandled rejections, and code after it runs before the work finishes.
+Q: Are async functions run on another thread?
+A: No. They run on the same thread; await just splits the function into pieces that run as microtasks when the awaited promise settles.
+Q: How do you cancel an async operation?
+A: Pass an AbortSignal (from an AbortController) to fetch and to your own functions, check signal.aborted or listen for "abort", and call controller.abort() to cancel.
+```
+```pit
+Sequential awaits for independent requests.
+async callbacks inside forEach.
+try/catch around a promise that isn’t awaited.
+```
+
+### generators | Async | Generators and async iteration | /generators, /async-iterators-generators
+> Generators are functions that can pause (yield) and resume. They produce iterators lazily and power async iteration.
+<p>A <code>function*</code> returns a generator object. Each <code>next()</code> runs the body until the next <code>yield</code>, returning <code>{ value, done }</code>. Generators are iterable, so they work with for...of and spread. They’re <b>lazy</b>: values are computed only when requested, so infinite sequences are fine.</p>
+<p><code>next(x)</code> sends x back in as the result of the paused yield. <code>return()</code> and <code>throw()</code> end or raise inside the generator. <code>yield*</code> delegates to another iterable.</p>
+```run
+function* ids(prefix) {
+  let n = 1;
+  while (true) yield prefix + n++;      // infinite, but lazy
+}
+const gen = ids("order-");
+console.log(gen.next().value, gen.next().value);
+function* take(iter, k) { for (const x of iter) { if (k-- <= 0) return; yield x; } }
+console.log([...take(ids("u"), 3)]);
+function* conversation() {
+  const name = yield "What's your name?";
+  yield "Hello, " + name;
+}
+const talk = conversation();
+console.log(talk.next().value, "|", talk.next("Asha").value);
+```
+<h4>Async generators</h4>
+<p><code>async function*</code> can await inside and yield values over time; consume it with <code>for await...of</code>. Great for paginated APIs and streams.</p>
+```run
+async function* pages() {
+  for (let page = 1; page <= 3; page++) {
+    await new Promise(r => setTimeout(r, 10));     // pretend: fetch("/api?page=" + page)
+    yield [page * 10, page * 10 + 1];
+  }
+}
+(async () => {
+  const all = [];
+  for await (const items of pages()) all.push(...items);
+  console.log(all);
+})();
+```
+```quiz
+function* g() {
+  const x = yield 1;
+  yield x * 2;
+}
+const it = g();
+console.log(it.next(5).value, it.next(10).value, it.next().done);
+@@
+- 1 10 false
+* 1 20 true
+- 5 20 true
+- 1 NaN true
+why: The first next() starts the generator; its argument (5) is discarded because no yield is waiting. next(10) makes x = 10, so it yields 20. The third next() finishes the generator.
+```
+```qa
+Q: Where are generators used in practice?
+A: Custom iterables, lazy pipelines over large data, async pagination with async generators, and libraries like redux-saga (yielding effects).
+```
+```pit
+Expecting the argument of the first next() to be received.
+Spreading an infinite generator.
+```
+
+### modules | Modules and metaprogramming | ES modules vs CommonJS, and dynamic import | /modules-intro, /import-export, /modules-dynamic-imports
+> ES modules are static, strict and live-bound. CommonJS (Node’s require) is dynamic and copies values.
+<table><tr><th></th><th>ES modules (import/export)</th><th>CommonJS (require/module.exports)</th></tr>
+<tr><td>Loading</td><td>Static, analysed before running; async-friendly</td><td>Synchronous, at runtime</td></tr>
+<tr><td>Exports</td><td>Live bindings (importers see updates)</td><td>A value copy of module.exports at require time</td></tr>
+<tr><td>Top-level this</td><td>undefined; always strict</td><td>module.exports; sloppy by default</td></tr>
+<tr><td>Tree shaking</td><td>Yes (bundlers can drop unused exports)</td><td>Hard</td></tr>
+<tr><td>Top-level await</td><td>Yes</td><td>No</td></tr></table>
+<ul><li>A module runs <b>once</b>, the first time it’s imported; every importer shares the same instance (that’s why modules make natural singletons).</li>
+<li>Named exports (<code>export const x</code>) vs one default export. Prefer named exports for better refactoring and autocomplete.</li>
+<li><code>import()</code> loads a module on demand and returns a promise: the basis of code splitting (<code>React.lazy</code>).</li>
+<li>In browsers, <code>&lt;script type="module"&gt;</code> is deferred by default and runs in its own scope.</li>
+<li>Circular imports work with ES modules as long as you don’t use a binding before it’s initialised.</li></ul>
+```show
+// math.js
+export let count = 0;
+export function inc() { count++; }
+export default function add(a, b) { return a + b; }
+
+// app.js
+import add, { count, inc } from "./math.js";
+inc();
+console.log(count, add(2, 3));   // 1 5: live binding sees the update
+
+// load only when needed
+button.onclick = async () => {
+  const { renderChart } = await import("./chart.js");
+  renderChart(data);
+};
+```
+```qa
+Q: What is tree shaking and why does it need ES modules?
+A: Removing exports that are never imported from the final bundle. It needs static import/export statements that bundlers can analyse without running code; require() calls can be dynamic.
+Q: How do you load a big library only when needed?
+A: Dynamic import() inside the event or route that needs it; bundlers split it into a separate chunk loaded on demand.
+```
+```pit
+Mixing require and import in the same Node package without "type" settings.
+Side effects at module top level that run on import (hard to test and tree-shake).
+```
+
+### proxy | Modules and metaprogramming | Proxy and Reflect | /proxy
+> A Proxy wraps an object and intercepts operations on it. It powers validation, logging and reactivity in Vue and MobX.
+<p><code>new Proxy(target, handler)</code> returns an object that behaves like target, except for operations the handler defines “traps” for: <code>get, set, has, deleteProperty, ownKeys, apply, construct</code> and more. <code>Reflect</code> provides the default behaviour for each trap, so you can add logic and then forward.</p>
+```run
+function validated(target) {
+  return new Proxy(target, {
+    set(obj, key, value, receiver) {
+      if (key === "age" && (!Number.isInteger(value) || value < 0)) throw new TypeError("age must be a positive integer");
+      return Reflect.set(obj, key, value, receiver);
+    },
+    get(obj, key, receiver) {
+      return key in obj ? Reflect.get(obj, key, receiver) : "(no " + String(key) + ")";
+    },
+  });
+}
+const user = validated({ name: "Asha" });
+user.age = 30;
+console.log(user.age, user.email);
+try { user.age = -1; } catch (e) { console.log(e.message); }
+
+function reactive(obj, onChange) {
+  return new Proxy(obj, { set(o, k, v) { const ok = Reflect.set(o, k, v); onChange(k, v); return ok; } });
+}
+const state = reactive({ count: 0 }, (k, v) => console.log("re-render because", k, "=", v));
+state.count++;
+```
+```qa
+Q: How does Vue 3 reactivity work?
+A: State is wrapped in Proxies. The get trap records which component or effect read which property (tracking); the set trap triggers those effects to re-run (triggering).
+Q: What can’t a Proxy intercept?
+A: Strict identity (proxy !== target), private #fields of class instances (accessing them through the proxy throws), and internal slots of built-ins like Map or Date without extra binding.
+```
+```pit
+Proxying Map, Set or class instances with private fields without handling internal slots.
+Proxies on hot paths (they are slower than plain property access).
+```

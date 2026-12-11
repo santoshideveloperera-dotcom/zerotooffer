@@ -1,0 +1,1174 @@
+### majority-element | Arrays & hashing | E | majority-element
+sig: majorityElement(nums)
+> Return the value that appears more than ⌊n / 2⌋ times. It always exists. Try O(1) extra memory.
+--- solution
+function majorityElement(nums) {
+  let cand = null, cnt = 0;
+  for (const x of nums) { if (cnt === 0) cand = x; cnt += x === cand ? 1 : -1; }
+  return cand;
+}
+--- tests
+[[3,2,3]] => 3
+[[2,2,1,1,1,2,2]] => 2
+[[7]] => 7
+--- gen
+const out=[];for(let t=0;t<4;t++){const n=20001,m=rnd(100)-50,a=[];for(let i=0;i<n;i++)a.push(i<10001?m:rnd(100)-50);for(let i=n-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}out.push([a]);}return out;
+--- brute
+function majorityElement(nums) { const c = new Map(); for (const x of nums) c.set(x, (c.get(x) || 0) + 1); for (const [k, v] of c) if (v > nums.length / 2) return k; }
+--- hint
+Boyer–Moore voting: keep a candidate and a counter. A matching value adds one, any other subtracts one; when the counter hits zero, take the next value as the candidate.
+
+### move-zeroes | Arrays & hashing | E | move-zeroes
+sig: moveZeroes(nums)
+> Move every 0 to the end of <code>nums</code> in place, keeping the order of the other values. Return nothing; the test reads the array afterwards.
+--- solution
+function moveZeroes(nums) {
+  let w = 0;
+  for (let i = 0; i < nums.length; i++) if (nums[i] !== 0) { [nums[w], nums[i]] = [nums[i], nums[w]]; w++; }
+}
+--- wrap
+const a = args[0]; impl(a); return a;
+--- tests
+[[0,1,0,3,12]] => [1,3,12,0,0]
+[[0]] => [0]
+[[4,2,0,0,1]] => [4,2,1,0,0]
+--- gen
+const out=[];for(let t=0;t<4;t++){out.push([Array.from({length:30000},()=>rnd(3)===0?0:rnd(100))]);}return out;
+--- brute
+function moveZeroes(nums) { const nz = nums.filter(x => x !== 0); const z = nums.length - nz.length; nums.length = 0; nums.push(...nz, ...Array(z).fill(0)); }
+--- hint
+Keep a write pointer. Each non-zero value is swapped to the write position, which then moves forward.
+
+### rotate-array | Arrays & hashing | M | rotate-array
+sig: rotate(nums, k)
+> Rotate <code>nums</code> to the right by <code>k</code> steps, in place. <code>k</code> may be larger than the length.
+--- solution
+function rotate(nums, k) {
+  const n = nums.length; k %= n;
+  const rev = (i, j) => { while (i < j) { [nums[i], nums[j]] = [nums[j], nums[i]]; i++; j--; } };
+  rev(0, n - 1); rev(0, k - 1); rev(k, n - 1);
+}
+--- wrap
+const a = args[0]; impl(a, args[1]); return a;
+--- tests
+[[1,2,3,4,5,6,7],3] => [5,6,7,1,2,3,4]
+[[-1,-100,3,99],2] => [3,99,-1,-100]
+[[1,2],5] => [2,1]
+--- gen
+const out=[];for(let t=0;t<4;t++){const n=1+rnd(20000);out.push([Array.from({length:n},()=>rnd(1000)),rnd(100000)]);}return out;
+--- brute
+function rotate(nums, k) { const n = nums.length; const c = nums.slice(); for (let i = 0; i < n; i++) nums[(i + k) % n] = c[i]; }
+--- hint
+Reverse the whole array, then reverse the first k items and the rest separately. Remember k %= n.
+
+### sort-colors | Arrays & hashing | M | sort-colors
+sig: sortColors(nums)
+> The array holds only 0, 1 and 2. Sort it in place in one pass without a library sort.
+--- solution
+function sortColors(nums) {
+  let lo = 0, i = 0, hi = nums.length - 1;
+  while (i <= hi) {
+    if (nums[i] === 0) { [nums[lo], nums[i]] = [nums[i], nums[lo]]; lo++; i++; }
+    else if (nums[i] === 2) { [nums[hi], nums[i]] = [nums[i], nums[hi]]; hi--; }
+    else i++;
+  }
+}
+--- wrap
+const a = args[0]; impl(a); return a;
+--- tests
+[[2,0,2,1,1,0]] => [0,0,1,1,2,2]
+[[2,0,1]] => [0,1,2]
+[[1]] => [1]
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:40000},()=>rnd(3))]);return out;
+--- brute
+function sortColors(nums) { nums.sort((a, b) => a - b); }
+--- hint
+Dutch national flag: three pointers. Zeros swap to the front, twos swap to the back, ones stay in the middle.
+
+### valid-sudoku | Arrays & hashing | M | valid-sudoku
+sig: isValidSudoku(board)
+> Check a partly filled 9×9 Sudoku board (<code>"."</code> is empty). It is valid if no row, column or 3×3 box repeats a digit. It doesn’t have to be solvable.
+--- solution
+function isValidSudoku(board) {
+  const seen = new Set();
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const v = board[r][c]; if (v === ".") continue;
+    const keys = ["r" + r + v, "c" + c + v, "b" + ((r / 3) | 0) + ((c / 3) | 0) + v];
+    for (const k of keys) { if (seen.has(k)) return false; seen.add(k); }
+  }
+  return true;
+}
+--- tests
+[[["5","3",".",".","7",".",".",".","."],["6",".",".","1","9","5",".",".","."],[".","9","8",".",".",".",".","6","."],["8",".",".",".","6",".",".",".","3"],["4",".",".","8",".","3",".",".","1"],["7",".",".",".","2",".",".",".","6"],[".","6",".",".",".",".","2","8","."],[".",".",".","4","1","9",".",".","5"],[".",".",".",".","8",".",".","7","9"]]] => true
+[[["8","3",".",".","7",".",".",".","."],["6",".",".","1","9","5",".",".","."],[".","9","8",".",".",".",".","6","."],["8",".",".",".","6",".",".",".","3"],["4",".",".","8",".","3",".",".","1"],["7",".",".",".","2",".",".",".","6"],[".","6",".",".",".",".","2","8","."],[".",".",".","4","1","9",".",".","5"],[".",".",".",".","8",".",".","7","9"]]] => false
+[[[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."],[".",".",".",".",".",".",".",".","."]]] => true
+--- gen
+const out=[];for(let t=0;t<30;t++){const b=Array.from({length:9},()=>Array(9).fill("."));const m=3+rnd(10);for(let i=0;i<m;i++)b[rnd(9)][rnd(9)]=String(1+rnd(9));out.push([b]);}return out;
+--- brute
+function isValidSudoku(board) {
+  const ok = cells => { const v = cells.filter(x => x !== "."); return new Set(v).size === v.length; };
+  for (let i = 0; i < 9; i++) {
+    if (!ok(board[i]) || !ok(board.map(r => r[i]))) return false;
+    const br = 3 * Math.floor(i / 3), bc = 3 * (i % 3), box = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) box.push(board[br + r][bc + c]);
+    if (!ok(box)) return false;
+  }
+  return true;
+}
+--- hint
+Use one set of keys like “row 4 has 7”, “col 2 has 7”, “box 1-0 has 7”. The box index is (r / 3, c / 3) rounded down.
+
+### longest-common-prefix | Arrays & hashing | E | longest-common-prefix
+sig: longestCommonPrefix(strs)
+> Return the longest prefix shared by every string, or <code>""</code> if there is none.
+--- solution
+function longestCommonPrefix(strs) {
+  let p = strs[0];
+  for (const s of strs) while (!s.startsWith(p)) p = p.slice(0, -1);
+  return p;
+}
+--- tests
+[["flower","flow","flight"]] => "fl"
+[["dog","racecar","car"]] => ""
+[["same","same"]] => "same"
+--- hint
+Start with the first word as the prefix and shorten it until every word starts with it.
+
+### isomorphic-strings | Arrays & hashing | E | isomorphic-strings
+sig: isIsomorphic(s, t)
+> Two strings are isomorphic if each character of <code>s</code> can be replaced to get <code>t</code>, with a one-to-one mapping (no two characters map to the same one).
+--- solution
+function isIsomorphic(s, t) {
+  const a = new Map(), b = new Map();
+  for (let i = 0; i < s.length; i++) {
+    if ((a.has(s[i]) && a.get(s[i]) !== t[i]) || (b.has(t[i]) && b.get(t[i]) !== s[i])) return false;
+    a.set(s[i], t[i]); b.set(t[i], s[i]);
+  }
+  return true;
+}
+--- tests
+["egg","add"] => true
+["foo","bar"] => false
+["paper","title"] => true
+["badc","baba"] => false
+--- hint
+Map both directions: s → t and t → s. A conflict in either map means false.
+
+### first-missing-positive | Arrays & hashing | H | first-missing-positive
+sig: firstMissingPositive(nums)
+> Return the smallest positive integer not in <code>nums</code>, in O(n) time and O(1) extra memory (you may change the array).
+--- solution
+function firstMissingPositive(nums) {
+  const n = nums.length;
+  for (let i = 0; i < n; i++)
+    while (nums[i] > 0 && nums[i] <= n && nums[nums[i] - 1] !== nums[i]) { const j = nums[i] - 1; [nums[i], nums[j]] = [nums[j], nums[i]]; }
+  for (let i = 0; i < n; i++) if (nums[i] !== i + 1) return i + 1;
+  return n + 1;
+}
+--- tests
+[[1,2,0]] => 3
+[[3,4,-1,1]] => 2
+[[7,8,9,11,12]] => 1
+[[1]] => 2
+--- gen
+const out=[];for(let t=0;t<5;t++){const n=30000;out.push([Array.from({length:n},()=>rnd(n+10)-5)]);}return out;
+--- brute
+function firstMissingPositive(nums) { const s = new Set(nums); let i = 1; while (s.has(i)) i++; return i; }
+--- hint
+The answer is in 1..n+1. Put each value v (1 ≤ v ≤ n) at index v − 1 by swapping, then the first index i with nums[i] ≠ i + 1 gives the answer.
+
+### next-permutation | Arrays & hashing | M | next-permutation
+sig: nextPermutation(nums)
+> Rearrange <code>nums</code> in place into the next greater permutation in dictionary order. If it is the largest, wrap around to the smallest (sorted ascending).
+--- solution
+function nextPermutation(nums) {
+  let i = nums.length - 2;
+  while (i >= 0 && nums[i] >= nums[i + 1]) i--;
+  if (i >= 0) { let j = nums.length - 1; while (nums[j] <= nums[i]) j--; [nums[i], nums[j]] = [nums[j], nums[i]]; }
+  let l = i + 1, r = nums.length - 1;
+  while (l < r) { [nums[l], nums[r]] = [nums[r], nums[l]]; l++; r--; }
+}
+--- wrap
+const a = args[0]; impl(a); return a;
+--- tests
+[[1,2,3]] => [1,3,2]
+[[3,2,1]] => [1,2,3]
+[[1,1,5]] => [1,5,1]
+[[1,3,2]] => [2,1,3]
+--- bgen
+const out=[];for(let t=0;t<200;t++){const n=1+rnd(6);out.push([Array.from({length:n},()=>rnd(4))]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:5000},()=>rnd(50))]);return out;
+--- brute
+function nextPermutation(nums) {
+  const all = new Set(), res = [];
+  const go = (rest, cur) => { if (!rest.length) { const k = JSON.stringify(cur); if (!all.has(k)) { all.add(k); res.push(cur); } return; } rest.forEach((x, i) => go(rest.filter((_, j) => j !== i), [...cur, x])); };
+  go(nums.slice(), []);
+  const cmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+  res.sort(cmp);
+  const k = res.findIndex(p => cmp(p, nums) === 0);
+  const nx = res[(k + 1) % res.length];
+  nx.forEach((v, i) => nums[i] = v);
+}
+--- hint
+From the right, find the first i with nums[i] &lt; nums[i+1]. Swap it with the smallest larger value to its right, then reverse the suffix after i.
+
+### find-duplicate | Arrays & hashing | M | find-the-duplicate-number
+sig: findDuplicate(nums)
+> <code>nums</code> has n + 1 values in the range 1..n, so at least one repeats. Return the repeated value without changing the array and with O(1) extra memory.
+--- solution
+function findDuplicate(nums) {
+  let s = nums[0], f = nums[0];
+  do { s = nums[s]; f = nums[nums[f]]; } while (s !== f);
+  s = nums[0];
+  while (s !== f) { s = nums[s]; f = nums[f]; }
+  return s;
+}
+--- tests
+[[1,3,4,2,2]] => 2
+[[3,1,3,4,2]] => 3
+[[3,3,3,3,3]] => 3
+--- gen
+const out=[];for(let t=0;t<5;t++){const n=20000,a=Array.from({length:n},(_,i)=>i+1);a.push(1+rnd(n));for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}out.push([a]);}return out;
+--- brute
+function findDuplicate(nums) { const s = new Set(); for (const x of nums) { if (s.has(x)) return x; s.add(x); } }
+--- hint
+Treat i → nums[i] as a linked list. The duplicate is where the cycle starts, so use Floyd’s fast and slow pointers.
+
+### pivot-index | Arrays & hashing | E | find-pivot-index
+sig: pivotIndex(nums)
+> Return the leftmost index where the sum of values to its left equals the sum to its right, or −1.
+--- solution
+function pivotIndex(nums) {
+  const total = nums.reduce((a, b) => a + b, 0); let left = 0;
+  for (let i = 0; i < nums.length; i++) { if (left === total - left - nums[i]) return i; left += nums[i]; }
+  return -1;
+}
+--- tests
+[[1,7,3,6,5,6]] => 3
+[[1,2,3]] => -1
+[[2,1,-1]] => 0
+--- gen
+const out=[];for(let t=0;t<5;t++)out.push([Array.from({length:3000},()=>rnd(7)-3)]);return out;
+--- brute
+function pivotIndex(nums) { for (let i = 0; i < nums.length; i++) { let l = 0, r = 0; for (let j = 0; j < i; j++) l += nums[j]; for (let j = i + 1; j < nums.length; j++) r += nums[j]; if (l === r) return i; } return -1; }
+--- hint
+Right sum = total − left sum − nums[i]. One pass with a running left sum is enough.
+
+### range-sum-query | Arrays & hashing | E | range-sum-query-immutable
+sig: NumArray(nums)
+cls: true
+> Build an object from <code>nums</code> that answers <code>sumRange(left, right)</code> (inclusive) in O(1) per query.
+--- starter
+class NumArray {
+  constructor(nums) {}
+  sumRange(left, right) {}
+}
+--- solution
+class NumArray {
+  constructor(nums) { this.p = [0]; for (const x of nums) this.p.push(this.p[this.p.length - 1] + x); }
+  sumRange(l, r) { return this.p[r + 1] - this.p[l]; }
+}
+--- tests
+[[["NumArray",[-2,0,3,-5,2,-1]],["sumRange",0,2],["sumRange",2,5],["sumRange",0,5]]] => [null,1,-1,-3]
+[[["NumArray",[5]],["sumRange",0,0]]] => [null,5]
+--- hint
+Store prefix sums p where p[i] is the sum of the first i values. Then sum(l..r) = p[r+1] − p[l].
+
+### remove-duplicates-sorted | Two pointers | E | remove-duplicates-from-sorted-array
+sig: removeDuplicates(nums)
+> <code>nums</code> is sorted. Remove repeats in place so the first k slots hold each value once, in order, and return k. The test reads the first k values.
+--- solution
+function removeDuplicates(nums) {
+  let k = 0;
+  for (const x of nums) if (k === 0 || nums[k - 1] !== x) nums[k++] = x;
+  return k;
+}
+--- wrap
+const a = args[0]; const k = impl(a); return a.slice(0, k);
+--- tests
+[[1,1,2]] => [1,2]
+[[0,0,1,1,1,2,2,3,3,4]] => [0,1,2,3,4]
+[[5]] => [5]
+--- gen
+const out=[];for(let t=0;t<4;t++){out.push([Array.from({length:30000},()=>rnd(5000)).sort((a,b)=>a-b)]);}return out;
+--- brute
+function removeDuplicates(nums) { const u = [...new Set(nums)]; u.forEach((v, i) => nums[i] = v); return u.length; }
+--- hint
+A slow pointer marks where the next new value goes; a fast pointer scans. Copy only when the value differs from the last kept one.
+
+### squares-sorted | Two pointers | E | squares-of-a-sorted-array
+sig: sortedSquares(nums)
+> <code>nums</code> is sorted ascending (may include negatives). Return the squares, sorted ascending, in O(n).
+--- solution
+function sortedSquares(nums) {
+  const n = nums.length, out = Array(n); let l = 0, r = n - 1;
+  for (let w = n - 1; w >= 0; w--) {
+    if (Math.abs(nums[l]) > Math.abs(nums[r])) { out[w] = nums[l] * nums[l]; l++; } else { out[w] = nums[r] * nums[r]; r--; }
+  }
+  return out;
+}
+--- tests
+[[-4,-1,0,3,10]] => [0,1,9,16,100]
+[[-7,-3,2,3,11]] => [4,9,9,49,121]
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:30000},()=>rnd(20001)-10000).sort((a,b)=>a-b)]);return out;
+--- brute
+function sortedSquares(nums) { return nums.map(x => x * x).sort((a, b) => a - b); }
+--- hint
+The largest square is at one of the two ends. Fill the output from the back, taking the bigger end each time.
+
+### four-sum | Two pointers | M | 4sum
+sig: fourSum(nums, target)
+cmp: nested
+> Return all unique quadruplets <code>[a, b, c, d]</code> of values from different positions that sum to <code>target</code>. Any order.
+--- solution
+function fourSum(nums, target) {
+  nums.sort((a, b) => a - b); const n = nums.length, out = [];
+  for (let i = 0; i < n; i++) {
+    if (i && nums[i] === nums[i - 1]) continue;
+    for (let j = i + 1; j < n; j++) {
+      if (j > i + 1 && nums[j] === nums[j - 1]) continue;
+      let l = j + 1, r = n - 1;
+      while (l < r) {
+        const s = nums[i] + nums[j] + nums[l] + nums[r];
+        if (s === target) { out.push([nums[i], nums[j], nums[l], nums[r]]); l++; r--; while (l < r && nums[l] === nums[l - 1]) l++; }
+        else if (s < target) l++; else r--;
+      }
+    }
+  }
+  return out;
+}
+--- tests
+[[1,0,-1,0,-2,2],0] => [[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]
+[[2,2,2,2,2],8] => [[2,2,2,2]]
+[[1,2,3],6] => []
+--- bgen
+const out=[];for(let t=0;t<60;t++){const n=4+rnd(10);out.push([Array.from({length:n},()=>rnd(11)-5),rnd(9)-4]);}return out;
+--- gen
+const out=[];for(let t=0;t<3;t++)out.push([Array.from({length:200},()=>rnd(41)-20),rnd(21)-10]);return out;
+--- brute
+function fourSum(nums, target) {
+  const s = new Set(), n = nums.length;
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++)
+    if (nums[a] + nums[b] + nums[c] + nums[d] === target) s.add(JSON.stringify([nums[a], nums[b], nums[c], nums[d]].sort((x, y) => x - y)));
+  return [...s].map(x => JSON.parse(x));
+}
+--- hint
+Sort, fix the first two values with two loops (skipping repeats), and find the last two with two pointers.
+
+### is-subsequence | Two pointers | E | is-subsequence
+sig: isSubsequence(s, t)
+> Return whether <code>s</code> can be made by deleting some characters of <code>t</code> without reordering the rest.
+--- solution
+function isSubsequence(s, t) {
+  let i = 0;
+  for (const ch of t) if (i < s.length && s[i] === ch) i++;
+  return i === s.length;
+}
+--- tests
+["abc","ahbgdc"] => true
+["axc","ahbgdc"] => false
+["","abc"] => true
+--- hint
+Walk through t once, advancing a pointer in s whenever the characters match.
+
+### backspace-compare | Two pointers | E | backspace-string-compare
+sig: backspaceCompare(s, t)
+> In both strings <code>#</code> means backspace. Return whether they produce the same text once typed.
+--- solution
+function backspaceCompare(s, t) {
+  const type = x => { const st = []; for (const c of x) c === "#" ? st.pop() : st.push(c); return st.join(""); };
+  return type(s) === type(t);
+}
+--- tests
+["ab#c","ad#c"] => true
+["ab##","c#d#"] => true
+["a#c","b"] => false
+["a##c","#a#c"] => true
+--- hint
+Simulate with a stack, or for O(1) memory walk both strings from the end, skipping characters that a later # removes.
+
+### three-sum-closest | Two pointers | M | 3sum-closest
+sig: threeSumClosest(nums, target)
+> Pick three values from different positions whose sum is closest to <code>target</code> and return that sum. If two sums are equally close, either is accepted.
+--- solution
+function threeSumClosest(nums, target) {
+  nums.sort((a, b) => a - b); let best = nums[0] + nums[1] + nums[2];
+  for (let i = 0; i < nums.length - 2; i++) {
+    let l = i + 1, r = nums.length - 1;
+    while (l < r) {
+      const s = nums[i] + nums[l] + nums[r];
+      if (Math.abs(s - target) < Math.abs(best - target)) best = s;
+      if (s < target) l++; else if (s > target) r--; else return s;
+    }
+  }
+  return best;
+}
+--- check
+const [nums, t] = args; if (typeof out !== 'number' || Math.abs(out - t) !== Math.abs(expected - t)) return false;
+const n = nums.length; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) if (nums[a] + nums[b] + nums[c] === out) return true; return false;
+--- tests
+[[-1,2,1,-4],1] => 2
+[[0,0,0],1] => 0
+[[1,1,1,0],-100] => 2
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:150},()=>rnd(2001)-1000),rnd(4001)-2000]);return out;
+--- brute
+function threeSumClosest(nums, target) { let best = Infinity, n = nums.length; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) { const s = nums[a] + nums[b] + nums[c]; if (Math.abs(s - target) < Math.abs(best - target)) best = s; } return best; }
+--- hint
+Sort, fix one value, then move two pointers inward, keeping the sum closest to the target seen so far.
+
+### boats-to-save-people | Two pointers | M | boats-to-save-people
+sig: numRescueBoats(people, limit)
+> Each boat carries at most two people with total weight ≤ <code>limit</code>. Return the fewest boats needed for everyone.
+--- solution
+function numRescueBoats(people, limit) {
+  people.sort((a, b) => a - b); let l = 0, r = people.length - 1, boats = 0;
+  while (l <= r) { if (people[l] + people[r] <= limit) l++; r--; boats++; }
+  return boats;
+}
+--- tests
+[[1,2],3] => 1
+[[3,2,2,1],3] => 3
+[[3,5,3,4],5] => 4
+--- bgen
+const out=[];for(let t=0;t<100;t++){const n=1+rnd(8);out.push([Array.from({length:n},()=>1+rnd(9)),10]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:30000},()=>1+rnd(100)),100]);return out;
+--- brute
+function numRescueBoats(people, limit) {
+  const n = people.length, memo = new Map();
+  const go = mask => { if (mask === (1 << n) - 1) return 0; if (memo.has(mask)) return memo.get(mask); let i = 0; while (mask >> i & 1) i++; let best = 1 + go(mask | 1 << i);
+    for (let j = i + 1; j < n; j++) if (!(mask >> j & 1) && people[i] + people[j] <= limit) best = Math.min(best, 1 + go(mask | 1 << i | 1 << j));
+    memo.set(mask, best); return best; };
+  return go(0);
+}
+--- hint
+Sort. Always put the heaviest person in a boat, and add the lightest if they fit together.
+
+### max-sliding-window | Sliding window | H | sliding-window-maximum
+sig: maxSlidingWindow(nums, k)
+> Return the maximum of every window of size <code>k</code> as it slides from left to right, in O(n).
+--- solution
+function maxSlidingWindow(nums, k) {
+  const dq = [], out = []; let h = 0;
+  for (let i = 0; i < nums.length; i++) {
+    while (dq.length > h && nums[dq[dq.length - 1]] <= nums[i]) dq.pop();
+    dq.push(i);
+    if (dq[h] <= i - k) h++;
+    if (i >= k - 1) out.push(nums[dq[h]]);
+  }
+  return out;
+}
+--- tests
+[[1,3,-1,-3,5,3,6,7],3] => [3,3,5,5,6,7]
+[[1],1] => [1]
+[[9,8,7,6],2] => [9,8,7]
+--- bgen
+const out=[];for(let t=0;t<60;t++){const n=1+rnd(30);out.push([Array.from({length:n},()=>rnd(21)-10),1+rnd(n)]);}return out;
+--- gen
+const out=[];for(let t=0;t<3;t++)out.push([Array.from({length:100000},()=>rnd(20001)-10000),1+rnd(5000)]);return out;
+--- brute
+function maxSlidingWindow(nums, k) { const out = []; for (let i = 0; i + k <= nums.length; i++) out.push(Math.max(...nums.slice(i, i + k))); return out; }
+--- hint
+Keep a deque of indices whose values are decreasing. Drop smaller values from the back as you add, and drop the front once it leaves the window.
+
+### min-size-subarray | Sliding window | M | minimum-size-subarray-sum
+sig: minSubArrayLen(target, nums)
+> All values are positive. Return the length of the shortest contiguous subarray with sum ≥ <code>target</code>, or 0 if none.
+--- solution
+function minSubArrayLen(target, nums) {
+  let l = 0, sum = 0, best = Infinity;
+  for (let r = 0; r < nums.length; r++) {
+    sum += nums[r];
+    while (sum >= target) { best = Math.min(best, r - l + 1); sum -= nums[l++]; }
+  }
+  return best === Infinity ? 0 : best;
+}
+--- tests
+[7,[2,3,1,2,4,3]] => 2
+[4,[1,4,4]] => 1
+[11,[1,1,1,1,1,1,1,1]] => 0
+--- bgen
+const out=[];for(let t=0;t<80;t++){const n=1+rnd(20);out.push([1+rnd(40),Array.from({length:n},()=>1+rnd(9))]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([1+rnd(200000),Array.from({length:50000},()=>1+rnd(100))]);return out;
+--- brute
+function minSubArrayLen(target, nums) { let best = 0; for (let i = 0; i < nums.length; i++) { let s = 0; for (let j = i; j < nums.length; j++) { s += nums[j]; if (s >= target) { if (!best || j - i + 1 < best) best = j - i + 1; break; } } } return best; }
+--- hint
+Grow the window to the right; while the sum is at least the target, record the length and shrink from the left.
+
+### max-consecutive-ones-iii | Sliding window | M | max-consecutive-ones-iii
+sig: longestOnes(nums, k)
+> <code>nums</code> holds 0s and 1s. You may flip at most <code>k</code> zeros. Return the longest run of 1s you can make.
+--- solution
+function longestOnes(nums, k) {
+  let l = 0, zeros = 0, best = 0;
+  for (let r = 0; r < nums.length; r++) {
+    if (nums[r] === 0) zeros++;
+    while (zeros > k) if (nums[l++] === 0) zeros--;
+    best = Math.max(best, r - l + 1);
+  }
+  return best;
+}
+--- tests
+[[1,1,1,0,0,0,1,1,1,1,0],2] => 6
+[[0,0,1,1,0,0,1,1,1,0,1,1,0,0,0,1,1,1,1],3] => 10
+[[0,0],0] => 0
+--- bgen
+const out=[];for(let t=0;t<80;t++){const n=1+rnd(25);out.push([Array.from({length:n},()=>rnd(2)),rnd(4)]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:50000},()=>rnd(3)?1:0),rnd(500)]);return out;
+--- brute
+function longestOnes(nums, k) { let best = 0; for (let i = 0; i < nums.length; i++) { let z = 0; for (let j = i; j < nums.length; j++) { if (!nums[j]) z++; if (z > k) break; best = Math.max(best, j - i + 1); } } return best; }
+--- hint
+Keep a window with at most k zeros. When it has too many, move the left edge until one zero leaves.
+
+### fruit-into-baskets | Sliding window | M | fruit-into-baskets
+sig: totalFruit(fruits)
+> Walking right from any start, you can pick at most two kinds of fruit. Return the most fruit you can pick, i.e. the longest subarray with at most two distinct values.
+--- solution
+function totalFruit(fruits) {
+  const c = new Map(); let l = 0, best = 0;
+  for (let r = 0; r < fruits.length; r++) {
+    c.set(fruits[r], (c.get(fruits[r]) || 0) + 1);
+    while (c.size > 2) { const f = fruits[l++]; c.set(f, c.get(f) - 1); if (!c.get(f)) c.delete(f); }
+    best = Math.max(best, r - l + 1);
+  }
+  return best;
+}
+--- tests
+[[1,2,1]] => 3
+[[0,1,2,2]] => 3
+[[1,2,3,2,2]] => 4
+--- bgen
+const out=[];for(let t=0;t<80;t++){const n=1+rnd(20);out.push([Array.from({length:n},()=>rnd(4))]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:50000},()=>rnd(4))]);return out;
+--- brute
+function totalFruit(f) { let best = 0; for (let i = 0; i < f.length; i++) { const s = new Set(); for (let j = i; j < f.length; j++) { s.add(f[j]); if (s.size > 2) break; best = Math.max(best, j - i + 1); } } return best; }
+--- hint
+It’s “longest window with at most 2 distinct values”. Count values in a map and shrink from the left when the map has 3 keys.
+
+### find-all-anagrams | Sliding window | M | find-all-anagrams-in-a-string
+sig: findAnagrams(s, p)
+> Return every start index in <code>s</code> where a substring is an anagram of <code>p</code>, in increasing order.
+--- solution
+function findAnagrams(s, p) {
+  const need = Array(26).fill(0), win = Array(26).fill(0), out = [], A = 97;
+  for (const c of p) need[c.charCodeAt(0) - A]++;
+  for (let i = 0; i < s.length; i++) {
+    win[s.charCodeAt(i) - A]++;
+    if (i >= p.length) win[s.charCodeAt(i - p.length) - A]--;
+    if (i >= p.length - 1 && win.every((v, j) => v === need[j])) out.push(i - p.length + 1);
+  }
+  return out;
+}
+--- tests
+["cbaebabacd","abc"] => [0,6]
+["abab","ab"] => [0,1,2]
+["a","ab"] => []
+--- bgen
+const out=[];for(let t=0;t<80;t++){const L="abc";let s="",p="";const n=1+rnd(15),m=1+rnd(4);for(let i=0;i<n;i++)s+=L[rnd(3)];for(let i=0;i<m;i++)p+=L[rnd(3)];out.push([s,p]);}return out;
+--- gen
+const out=[];for(let t=0;t<3;t++){let s="";for(let i=0;i<30000;i++)s+="abcd"[rnd(4)];out.push([s,"abcdab".slice(0,2+rnd(4))]);}return out;
+--- brute
+function findAnagrams(s, p) { const k = x => [...x].sort().join(""), kp = k(p), out = []; for (let i = 0; i + p.length <= s.length; i++) if (k(s.slice(i, i + p.length)) === kp) out.push(i); return out; }
+--- hint
+Slide a window of length |p| and keep 26 letter counts for it; compare with p’s counts at each step.
+
+### subarray-product-less-k | Sliding window | M | subarray-product-less-than-k
+sig: numSubarrayProductLessThanK(nums, k)
+> All values are positive. Count contiguous subarrays whose product is strictly less than <code>k</code>.
+--- solution
+function numSubarrayProductLessThanK(nums, k) {
+  if (k <= 1) return 0;
+  let prod = 1, l = 0, count = 0;
+  for (let r = 0; r < nums.length; r++) {
+    prod *= nums[r];
+    while (prod >= k) prod /= nums[l++];
+    count += r - l + 1;
+  }
+  return count;
+}
+--- tests
+[[10,5,2,6],100] => 8
+[[1,2,3],0] => 0
+[[1,1,1],2] => 6
+--- bgen
+const out=[];for(let t=0;t<80;t++){const n=1+rnd(15);out.push([Array.from({length:n},()=>1+rnd(6)),rnd(60)]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:30000},()=>1+rnd(10)),1+rnd(1000)]);return out;
+--- brute
+function numSubarrayProductLessThanK(nums, k) { let c = 0; for (let i = 0; i < nums.length; i++) { let p = 1; for (let j = i; j < nums.length; j++) { p *= nums[j]; if (p >= k) break; c++; } } return c; }
+--- hint
+Each time the right edge moves, every window ending there and starting at or after l counts: add r − l + 1.
+
+### asteroid-collision | Stack | M | asteroid-collision
+sig: asteroidCollision(asteroids)
+> Positive values move right, negative move left; the size is the absolute value. When two meet, the smaller explodes (both if equal). Return what is left.
+--- solution
+function asteroidCollision(asteroids) {
+  const st = [];
+  for (const a of asteroids) {
+    let alive = true;
+    while (alive && a < 0 && st.length && st[st.length - 1] > 0) {
+      const top = st[st.length - 1];
+      if (top < -a) st.pop(); else { if (top === -a) st.pop(); alive = false; }
+    }
+    if (alive) st.push(a);
+  }
+  return st;
+}
+--- tests
+[[5,10,-5]] => [5,10]
+[[8,-8]] => []
+[[10,2,-5]] => [10]
+[[-2,-1,1,2]] => [-2,-1,1,2]
+--- bgen
+const out=[];for(let t=0;t<100;t++){const n=1+rnd(10);out.push([Array.from({length:n},()=>(1+rnd(5))*(rnd(2)?1:-1))]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++)out.push([Array.from({length:30000},()=>(1+rnd(1000))*(rnd(2)?1:-1))]);return out;
+--- brute
+function asteroidCollision(a) {
+  a = a.slice(); let changed = true;
+  while (changed) { changed = false;
+    for (let i = 0; i + 1 < a.length; i++) if (a[i] > 0 && a[i + 1] < 0) { const x = a[i], y = -a[i + 1]; if (x > y) a.splice(i + 1, 1); else if (x < y) a.splice(i, 1); else a.splice(i, 2); changed = true; break; } }
+  return a;
+}
+--- hint
+Use a stack. A left-moving asteroid keeps destroying smaller right-moving ones on top of the stack until it dies or nothing is left to hit.
+
+### simplify-path | Stack | M | simplify-path
+sig: simplifyPath(path)
+> Turn an absolute Unix path into its simplest form: handle <code>.</code>, <code>..</code>, and repeated slashes; no trailing slash except for the root.
+--- solution
+function simplifyPath(path) {
+  const st = [];
+  for (const part of path.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") st.pop(); else st.push(part);
+  }
+  return "/" + st.join("/");
+}
+--- tests
+["/home/"] => "/home"
+["/home//foo/"] => "/home/foo"
+["/a/./b/../../c/"] => "/c"
+["/../"] => "/"
+["/.../a/../b"] => "/.../b"
+--- hint
+Split on “/”. Skip empty parts and “.”, pop on “..”, push everything else, then join.
+
+### decode-string | Stack | M | decode-string
+sig: decodeString(s)
+> Decode strings like <code>3[a2[c]]</code> where <code>k[text]</code> means <code>text</code> repeated k times. Brackets can nest.
+--- solution
+function decodeString(s) {
+  const st = []; let cur = "", num = 0;
+  for (const c of s) {
+    if (c >= "0" && c <= "9") num = num * 10 + +c;
+    else if (c === "[") { st.push([cur, num]); cur = ""; num = 0; }
+    else if (c === "]") { const [prev, k] = st.pop(); cur = prev + cur.repeat(k); }
+    else cur += c;
+  }
+  return cur;
+}
+--- tests
+["3[a]2[bc]"] => "aaabcbc"
+["3[a2[c]]"] => "accaccacc"
+["2[abc]3[cd]ef"] => "abcabccdcdcdef"
+["10[x]"] => "xxxxxxxxxx"
+--- hint
+On “[” push the text so far and the count; on “]” pop them and append the repeated inner text.
+
+### remove-k-digits | Stack | M | remove-k-digits
+sig: removeKdigits(num, k)
+> Remove exactly <code>k</code> digits from the number string to make it as small as possible. Return it without leading zeros (<code>"0"</code> if empty).
+--- solution
+function removeKdigits(num, k) {
+  const st = [];
+  for (const d of num) { while (k && st.length && st[st.length - 1] > d) { st.pop(); k--; } st.push(d); }
+  while (k--) st.pop();
+  const s = st.join("").replace(/^0+/, "");
+  return s || "0";
+}
+--- tests
+["1432219",3] => "1219"
+["10200",1] => "200"
+["10",2] => "0"
+["112",1] => "11"
+--- bgen
+const out=[];for(let t=0;t<100;t++){const n=1+rnd(8);let s="";for(let i=0;i<n;i++)s+=rnd(10);out.push([s,rnd(n+1)]);}return out;
+--- gen
+const out=[];for(let t=0;t<3;t++){let s="";for(let i=0;i<20000;i++)s+=rnd(10);out.push([s,rnd(20000)]);}return out;
+--- brute
+function removeKdigits(num, k) {
+  let best = null; const n = num.length;
+  const go = (i, kept, left) => { if (left < 0) return; if (i === n) { if (left) return; const s = kept.replace(/^0+/, "") || "0"; if (best === null || s.length < best.length || (s.length === best.length && s < best)) best = s; return; } go(i + 1, kept + num[i], left); go(i + 1, kept, left - 1); };
+  go(0, "", k); return best;
+}
+--- hint
+Greedy with a stack: while the last kept digit is bigger than the current one and you can still remove, pop it.
+
+### car-fleet | Stack | M | car-fleet
+sig: carFleet(target, position, speed)
+> Cars drive toward <code>target</code> on one lane and can’t pass; a faster car that catches up joins the slower one as a fleet. Return how many fleets arrive.
+--- solution
+function carFleet(target, position, speed) {
+  const cars = position.map((p, i) => [p, (target - p) / speed[i]]).sort((a, b) => b[0] - a[0]);
+  let fleets = 0, slowest = 0;
+  for (const [, t] of cars) if (t > slowest) { fleets++; slowest = t; }
+  return fleets;
+}
+--- tests
+[12,[10,8,0,5,3],[2,4,1,1,3]] => 3
+[10,[3],[3]] => 1
+[100,[0,2,4],[4,2,1]] => 1
+--- hint
+Sort by position, closest to the target first. A car forms a new fleet only if it needs more time than the fleet ahead of it.
+
+### basic-calculator-ii | Stack | M | basic-calculator-ii
+sig: calculate(s)
+> Evaluate an expression with non-negative integers, <code>+ - * /</code> and spaces (no brackets). Division truncates toward zero.
+--- solution
+function calculate(s) {
+  const st = []; let num = 0, op = "+";
+  for (let i = 0; i <= s.length; i++) {
+    const c = s[i];
+    if (c >= "0" && c <= "9") num = num * 10 + +c;
+    if (i === s.length || "+-*/".includes(c)) {
+      if (op === "+") st.push(num); else if (op === "-") st.push(-num);
+      else if (op === "*") st.push(st.pop() * num); else st.push(Math.trunc(st.pop() / num));
+      op = c; num = 0;
+    }
+  }
+  return st.reduce((a, b) => a + b, 0);
+}
+--- tests
+["3+2*2"] => 7
+[" 3/2 "] => 1
+[" 3+5 / 2 "] => 5
+["14-3/2"] => 13
+--- bgen
+const out=[];for(let t=0;t<150;t++){let s=String(rnd(20));const m=rnd(6);for(let i=0;i<m;i++)s+=" +-*/"[1+rnd(4)]+String(1+rnd(20));out.push([s]);}return out;
+--- brute
+function calculate(s) {
+  const toks = s.replace(/\s/g, "").match(/\d+|[-+*/]/g); const terms = [+toks[0]]; const ops = [];
+  for (let i = 1; i < toks.length; i += 2) { const o = toks[i], v = +toks[i + 1]; if (o === "*") terms.push(Math.trunc(terms.pop() * v)); else if (o === "/") terms.push(Math.trunc(terms.pop() / v)); else { ops.push(o); terms.push(v); } }
+  let r = terms[0]; ops.forEach((o, i) => r = o === "+" ? r + terms[i + 1] : r - terms[i + 1]); return r;
+}
+--- hint
+Push signed numbers on + and −, but apply * and / straight away to the top of the stack. The answer is the sum of the stack.
+
+### stock-spanner | Stack | M | online-stock-span
+sig: StockSpanner()
+cls: true
+> <code>next(price)</code> returns the span: how many consecutive days, ending today, had a price ≤ today’s price.
+--- starter
+class StockSpanner {
+  constructor() {}
+  next(price) {}
+}
+--- solution
+class StockSpanner {
+  constructor() { this.st = []; }
+  next(price) { let span = 1; while (this.st.length && this.st[this.st.length - 1][0] <= price) span += this.st.pop()[1]; this.st.push([price, span]); return span; }
+}
+--- tests
+[[["StockSpanner"],["next",100],["next",80],["next",60],["next",70],["next",60],["next",75],["next",85]]] => [null,1,1,1,2,1,4,6]
+[[["StockSpanner"],["next",5],["next",5],["next",5]]] => [null,1,2,3]
+--- hint
+Monotonic stack of [price, span]. Pop every smaller-or-equal price and add its span to today’s.
+
+### search-range | Binary search | M | find-first-and-last-position-of-element-in-sorted-array
+sig: searchRange(nums, target)
+> In the sorted array, return <code>[first, last]</code> index of <code>target</code>, or <code>[-1, -1]</code>, in O(log n).
+--- solution
+function searchRange(nums, target) {
+  const lower = x => { let l = 0, r = nums.length; while (l < r) { const m = (l + r) >> 1; if (nums[m] < x) l = m + 1; else r = m; } return l; };
+  const a = lower(target), b = lower(target + 1) - 1;
+  return a <= b && nums[a] === target ? [a, b] : [-1, -1];
+}
+--- tests
+[[5,7,7,8,8,10],8] => [3,4]
+[[5,7,7,8,8,10],6] => [-1,-1]
+[[],0] => [-1,-1]
+--- gen
+const out=[];for(let t=0;t<6;t++){const a=Array.from({length:50000},()=>rnd(2000)).sort((x,y)=>x-y);out.push([a,rnd(2100)]);}return out;
+--- brute
+function searchRange(nums, target) { return [nums.indexOf(target), nums.lastIndexOf(target)]; }
+--- hint
+Write one “first index ≥ x” search. The range is lower(target) up to lower(target + 1) − 1.
+
+### search-insert | Binary search | E | search-insert-position
+sig: searchInsert(nums, target)
+> <code>nums</code> is sorted with distinct values. Return the index of <code>target</code>, or where it would be inserted, in O(log n).
+--- solution
+function searchInsert(nums, target) {
+  let l = 0, r = nums.length;
+  while (l < r) { const m = (l + r) >> 1; if (nums[m] < target) l = m + 1; else r = m; }
+  return l;
+}
+--- tests
+[[1,3,5,6],5] => 2
+[[1,3,5,6],2] => 1
+[[1,3,5,6],7] => 4
+[[1,3,5,6],0] => 0
+--- gen
+const out=[];for(let t=0;t<6;t++){const a=[...new Set(Array.from({length:30000},()=>rnd(100000)))].sort((x,y)=>x-y);out.push([a,rnd(100000)]);}return out;
+--- brute
+function searchInsert(nums, target) { let i = 0; while (i < nums.length && nums[i] < target) i++; return i; }
+--- hint
+It’s the classic “first index whose value is ≥ target” binary search.
+
+### sqrt-x | Binary search | E | sqrtx
+sig: mySqrt(x)
+> Return the square root of the non-negative integer <code>x</code>, rounded down, without <code>Math.sqrt</code> or <code>**</code>.
+--- solution
+function mySqrt(x) {
+  let l = 0, r = x;
+  while (l < r) { const m = Math.floor((l + r + 1) / 2); if (m * m <= x) l = m; else r = m - 1; }
+  return l;
+}
+--- tests
+[4] => 2
+[8] => 2
+[0] => 0
+[2147395599] => 46339
+--- gen
+return Array.from({length:30},()=>[rnd(2147483647)]);
+--- brute
+function mySqrt(x) { return Math.floor(Math.sqrt(x)); }
+--- hint
+Binary search for the largest m with m × m ≤ x. Round the middle up so the loop always shrinks.
+
+### find-peak | Binary search | M | find-peak-element
+sig: findPeakElement(nums)
+> Neighbouring values are never equal. Return the index of any peak (bigger than both neighbours; outside the array counts as −∞), in O(log n).
+--- solution
+function findPeakElement(nums) {
+  let l = 0, r = nums.length - 1;
+  while (l < r) { const m = (l + r) >> 1; if (nums[m] < nums[m + 1]) l = m + 1; else r = m; }
+  return l;
+}
+--- check
+const a = args[0], i = out; return Number.isInteger(i) && i >= 0 && i < a.length && (i === 0 || a[i] > a[i - 1]) && (i === a.length - 1 || a[i] > a[i + 1]);
+--- tests
+[[1,2,3,1]] => 2
+[[1,2,1,3,5,6,4]] => 5
+[[1]] => 0
+--- gen
+const out=[];for(let t=0;t<5;t++){const a=[rnd(10)];for(let i=1;i<50000;i++){let v;do v=rnd(1000);while(v===a[i-1]);a.push(v);}out.push([a]);}return out;
+--- hint
+Compare nums[m] with nums[m+1]. If the right is bigger, a peak exists on the right; otherwise one exists at m or to its left.
+
+### capacity-ship | Binary search | M | capacity-to-ship-packages-within-d-days
+sig: shipWithinDays(weights, days)
+> Packages ship in order. Each day the ship carries a contiguous group with total weight ≤ capacity. Return the smallest capacity that ships everything within <code>days</code> days.
+--- solution
+function shipWithinDays(weights, days) {
+  let l = Math.max(...weights), r = weights.reduce((a, b) => a + b, 0);
+  const fits = cap => { let d = 1, load = 0; for (const w of weights) { if (load + w > cap) { d++; load = 0; } load += w; } return d <= days; };
+  while (l < r) { const m = (l + r) >> 1; if (fits(m)) r = m; else l = m + 1; }
+  return l;
+}
+--- tests
+[[1,2,3,4,5,6,7,8,9,10],5] => 15
+[[3,2,2,4,1,4],3] => 6
+[[1,2,3,1,1],4] => 3
+--- bgen
+const out=[];for(let t=0;t<80;t++){const n=1+rnd(12);out.push([Array.from({length:n},()=>1+rnd(9)),1+rnd(n)]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++){out.push([Array.from({length:30000},()=>1+rnd(500)),1+rnd(30000)]);}return out;
+--- brute
+function shipWithinDays(weights, days) { for (let cap = Math.max(...weights); ; cap++) { let d = 1, load = 0; for (const w of weights) { if (load + w > cap) { d++; load = 0; } load += w; } if (d <= days) return cap; } }
+--- hint
+Binary search the answer between the heaviest package and the total weight. For a guess, count the days greedily.
+
+### median-two-sorted | Binary search | H | median-of-two-sorted-arrays
+sig: findMedianSortedArrays(nums1, nums2)
+cmp: float
+> Return the median of the two sorted arrays combined, in O(log(m + n)).
+--- solution
+function findMedianSortedArrays(a, b) {
+  if (a.length > b.length) [a, b] = [b, a];
+  const m = a.length, n = b.length, half = (m + n + 1) >> 1;
+  let l = 0, r = m;
+  while (l <= r) {
+    const i = (l + r) >> 1, j = half - i;
+    const aL = i ? a[i - 1] : -Infinity, aR = i < m ? a[i] : Infinity, bL = j ? b[j - 1] : -Infinity, bR = j < n ? b[j] : Infinity;
+    if (aL <= bR && bL <= aR) return (m + n) % 2 ? Math.max(aL, bL) : (Math.max(aL, bL) + Math.min(aR, bR)) / 2;
+    if (aL > bR) r = i - 1; else l = i + 1;
+  }
+}
+--- tests
+[[1,3],[2]] => 2
+[[1,2],[3,4]] => 2.5
+[[],[1]] => 1
+[[0,0],[0,0]] => 0
+--- gen
+const out=[];for(let t=0;t<8;t++){const m=rnd(20000),n=1+rnd(20000);out.push([Array.from({length:m},()=>rnd(100000)).sort((x,y)=>x-y),Array.from({length:n},()=>rnd(100000)).sort((x,y)=>x-y)]);}return out;
+--- brute
+function findMedianSortedArrays(a, b) { const c = [...a, ...b].sort((x, y) => x - y), n = c.length; return n % 2 ? c[n >> 1] : (c[n / 2 - 1] + c[n / 2]) / 2; }
+--- hint
+Binary search a cut in the shorter array so the left halves of both arrays together hold half the values, and every left value ≤ every right value.
+
+### time-map | Binary search | M | time-based-key-value-store
+sig: TimeMap()
+cls: true
+> <code>set(key, value, timestamp)</code> stores a value (timestamps only increase per key). <code>get(key, timestamp)</code> returns the value with the largest timestamp ≤ the given one, or <code>""</code>.
+--- starter
+class TimeMap {
+  constructor() {}
+  set(key, value, timestamp) {}
+  get(key, timestamp) {}
+}
+--- solution
+class TimeMap {
+  constructor() { this.m = new Map(); }
+  set(k, v, t) { if (!this.m.has(k)) this.m.set(k, []); this.m.get(k).push([t, v]); }
+  get(k, t) {
+    const a = this.m.get(k) || []; let l = 0, r = a.length;
+    while (l < r) { const m = (l + r) >> 1; if (a[m][0] <= t) l = m + 1; else r = m; }
+    return l ? a[l - 1][1] : "";
+  }
+}
+--- tests
+[[["TimeMap"],["set","foo","bar",1],["get","foo",1],["get","foo",3],["set","foo","bar2",4],["get","foo",4],["get","foo",5]]] => [null,null,"bar","bar",null,"bar2","bar2"]
+[[["TimeMap"],["get","x",1],["set","x","a",5],["get","x",4],["get","x",5]]] => [null,"",null,"","a"]
+--- hint
+Keep, per key, a list of [timestamp, value] in insert order (already sorted). Binary search for the last timestamp ≤ t.
+
+### split-array-largest | Binary search | H | split-array-largest-sum
+sig: splitArray(nums, k)
+> Split <code>nums</code> into <code>k</code> non-empty contiguous parts so the largest part sum is as small as possible. Return that sum.
+--- solution
+function splitArray(nums, k) {
+  let l = Math.max(...nums), r = nums.reduce((a, b) => a + b, 0);
+  const parts = cap => { let p = 1, s = 0; for (const x of nums) { if (s + x > cap) { p++; s = 0; } s += x; } return p; };
+  while (l < r) { const m = Math.floor((l + r) / 2); if (parts(m) <= k) r = m; else l = m + 1; }
+  return l;
+}
+--- tests
+[[7,2,5,10,8],2] => 18
+[[1,2,3,4,5],2] => 9
+[[1,4,4],3] => 4
+--- bgen
+const out=[];for(let t=0;t<80;t++){const n=1+rnd(9);out.push([Array.from({length:n},()=>rnd(10)),1+rnd(n)]);}return out;
+--- gen
+const out=[];for(let t=0;t<4;t++){const n=20000;out.push([Array.from({length:n},()=>rnd(10000)),1+rnd(50)]);}return out;
+--- brute
+function splitArray(nums, k) {
+  const n = nums.length, memo = new Map();
+  const go = (i, k) => { if (k === 1) return nums.slice(i).reduce((a, b) => a + b, 0); const key = i + "," + k; if (memo.has(key)) return memo.get(key); let best = Infinity, s = 0;
+    for (let j = i; j <= n - k; j++) { s += nums[j]; best = Math.min(best, Math.max(s, go(j + 1, k - 1))); } memo.set(key, best); return best; };
+  return go(0, k);
+}
+--- hint
+Binary search the answer. For a cap, greedily count how many parts you need; fewer than or equal to k means the cap works.
+
+### add-two-numbers | Linked list | M | add-two-numbers
+sig: addTwoNumbers(l1, l2)
+in: list, list
+out: list
+> Each list stores a non-negative number with its digits in reverse order (ones first). Return their sum as a list in the same format.
+--- solution
+function addTwoNumbers(l1, l2) {
+  const dummy = new ListNode(0); let t = dummy, carry = 0;
+  while (l1 || l2 || carry) {
+    const s = (l1 ? l1.val : 0) + (l2 ? l2.val : 0) + carry;
+    carry = s >= 10 ? 1 : 0; t.next = new ListNode(s % 10); t = t.next;
+    l1 = l1 && l1.next; l2 = l2 && l2.next;
+  }
+  return dummy.next;
+}
+--- tests
+[[2,4,3],[5,6,4]] => [7,0,8]
+[[0],[0]] => [0]
+[[9,9,9,9,9,9,9],[9,9,9,9]] => [8,9,9,9,0,0,0,1]
+--- gen
+const out=[];for(let t=0;t<4;t++){const a=Array.from({length:1+rnd(3000)},()=>rnd(10)),b=Array.from({length:1+rnd(3000)},()=>rnd(10));a[a.length-1]=1+rnd(9);b[b.length-1]=1+rnd(9);out.push([a,b]);}return out;
+--- brute
+function addTwoNumbers(l1, l2) {
+  const toBig = l => { const d = []; while (l) { d.push(l.val); l = l.next; } return BigInt(d.reverse().join("") || "0"); };
+  const s = String(toBig(l1) + toBig(l2)).split("").reverse(); let h = null; for (let i = s.length - 1; i >= 0; i--) h = new ListNode(+s[i], h); return h;
+}
+--- hint
+Walk both lists together, adding digits and a carry. Keep going while either list or the carry remains.
+
+### palindrome-list | Linked list | E | palindrome-linked-list
+sig: isPalindrome(head)
+in: list
+> Return whether the list reads the same forwards and backwards. Try O(n) time and O(1) extra memory.
+--- solution
+function isPalindrome(head) {
+  let slow = head, fast = head;
+  while (fast && fast.next) { slow = slow.next; fast = fast.next.next; }
+  let prev = null; while (slow) { const nx = slow.next; slow.next = prev; prev = slow; slow = nx; }
+  for (let a = head, b = prev; b; a = a.next, b = b.next) if (a.val !== b.val) return false;
+  return true;
+}
+--- tests
+[[1,2,2,1]] => true
+[[1,2]] => false
+[[1,2,3,2,1]] => true
+--- bgen
+const out=[];for(let t=0;t<100;t++){const n=1+rnd(8);const a=Array.from({length:n},()=>rnd(3));if(rnd(2))for(let i=0;i<n/2;i++)a[n-1-i]=a[i];out.push([a]);}return out;
+--- brute
+function isPalindrome(head) { const a = []; while (head) { a.push(head.val); head = head.next; } return a.join(",") === a.slice().reverse().join(","); }
+--- hint
+Find the middle with fast and slow pointers, reverse the second half, then compare the two halves.
+
+### middle-of-list | Linked list | E | middle-of-the-linked-list
+sig: middleNode(head)
+in: list
+out: list
+> Return the middle node (the second middle if the length is even). The test prints the list from that node.
+--- solution
+function middleNode(head) {
+  let slow = head, fast = head;
+  while (fast && fast.next) { slow = slow.next; fast = fast.next.next; }
+  return slow;
+}
+--- tests
+[[1,2,3,4,5]] => [3,4,5]
+[[1,2,3,4,5,6]] => [4,5,6]
+[[1]] => [1]
+--- hint
+Move a slow pointer one step and a fast pointer two steps; when fast reaches the end, slow is in the middle.
+
+### remove-dups-list | Linked list | E | remove-duplicates-from-sorted-list
+sig: deleteDuplicates(head)
+in: list
+out: list
+> The list is sorted. Remove repeated values so each appears once, and return the head.
+--- solution
+function deleteDuplicates(head) {
+  let n = head;
+  while (n && n.next) { if (n.val === n.next.val) n.next = n.next.next; else n = n.next; }
+  return head;
+}
+--- tests
+[[1,1,2]] => [1,2]
+[[1,1,2,3,3]] => [1,2,3]
+[[]] => []
+--- hint
+Walk the list; while the next node has the same value, skip it by relinking.
+
+### odd-even-list | Linked list | M | odd-even-linked-list
+sig: oddEvenList(head)
+in: list
+out: list
+> Put all nodes at odd positions (1st, 3rd, …) first, then the even positions, keeping relative order. O(1) extra memory.
+--- solution
+function oddEvenList(head) {
+  if (!head) return head;
+  let odd = head, even = head.next; const evenHead = even;
+  while (even && even.next) { odd.next = even.next; odd = odd.next; even.next = odd.next; even = even.next; }
+  odd.next = evenHead;
+  return head;
+}
+--- tests
+[[1,2,3,4,5]] => [1,3,5,2,4]
+[[2,1,3,5,6,4,7]] => [2,3,6,7,1,5,4]
+[[]] => []
+--- hint
+Build two chains, odd and even, by relinking as you go. Finally attach the even chain after the last odd node.
+
+### swap-pairs | Linked list | M | swap-nodes-in-pairs
+sig: swapPairs(head)
+in: list
+out: list
+> Swap every two adjacent nodes (by relinking, not by changing values) and return the head.
+--- solution
+function swapPairs(head) {
+  const dummy = new ListNode(0, head); let p = dummy;
+  while (p.next && p.next.next) { const a = p.next, b = a.next; a.next = b.next; b.next = a; p.next = b; p = a; }
+  return dummy.next;
+}
+--- tests
+[[1,2,3,4]] => [2,1,4,3]
+[[]] => []
+[[1]] => [1]
+[[1,2,3]] => [2,1,3]
+--- hint
+Use a dummy node before the head. For each pair a → b, relink to b → a and move on two steps.
+
+### reverse-k-group | Linked list | H | reverse-nodes-in-k-group
+sig: reverseKGroup(head, k)
+in: list, any
+out: list
+> Reverse the nodes in groups of <code>k</code>. A final group shorter than k stays as is.
+--- solution
+function reverseKGroup(head, k) {
+  const dummy = new ListNode(0, head); let prevEnd = dummy;
+  while (true) {
+    let kth = prevEnd; for (let i = 0; i < k && kth; i++) kth = kth.next;
+    if (!kth) break;
+    const next = kth.next; let prev = next, cur = prevEnd.next;
+    while (cur !== next) { const nx = cur.next; cur.next = prev; prev = cur; cur = nx; }
+    const first = prevEnd.next; prevEnd.next = kth; prevEnd = first;
+  }
+  return dummy.next;
+}
+--- tests
+[[1,2,3,4,5],2] => [2,1,4,3,5]
+[[1,2,3,4,5],3] => [3,2,1,4,5]
+[[1,2],1] => [1,2]
+--- gen
+const out=[];for(let t=0;t<5;t++)out.push([Array.from({length:1+rnd(5000)},()=>rnd(100)),1+rnd(20)]);return out;
+--- brute
+function reverseKGroup(head, k) { const a = []; while (head) { a.push(head.val); head = head.next; } const o = []; for (let i = 0; i < a.length; i += k) { const g = a.slice(i, i + k); o.push(...(g.length === k ? g.reverse() : g)); } let h = null; for (let i = o.length - 1; i >= 0; i--) h = new ListNode(o[i], h); return h; }
+--- hint
+Check that k nodes remain, reverse exactly those, and connect the previous group’s tail to the new group head.
+
+### rotate-list | Linked list | M | rotate-list
+sig: rotateRight(head, k)
+in: list, any
+out: list
+> Rotate the list to the right by <code>k</code> places (k may exceed the length).
+--- solution
+function rotateRight(head, k) {
+  if (!head) return head;
+  let n = 1, tail = head; while (tail.next) { tail = tail.next; n++; }
+  k %= n; if (!k) return head;
+  let p = head; for (let i = 1; i < n - k; i++) p = p.next;
+  const nh = p.next; p.next = null; tail.next = head;
+  return nh;
+}
+--- tests
+[[1,2,3,4,5],2] => [4,5,1,2,3]
+[[0,1,2],4] => [2,0,1]
+[[],3] => []
+--- gen
+const out=[];for(let t=0;t<5;t++)out.push([Array.from({length:rnd(3000)},()=>rnd(100)),rnd(100000)]);return out;
+--- brute
+function rotateRight(head, k) { const a = []; while (head) { a.push(head.val); head = head.next; } const n = a.length; if (!n) return null; k %= n; const o = [...a.slice(n - k), ...a.slice(0, n - k)]; let h = null; for (let i = n - 1; i >= 0; i--) h = new ListNode(o[i], h); return h; }
+--- hint
+Find the length and the tail, take k %= length, and cut the list length − k nodes in; the tail then points to the old head.
+
+### partition-list | Linked list | M | partition-list
+sig: partition(head, x)
+in: list, any
+out: list
+> Move all nodes with value less than <code>x</code> before the others, keeping the original order within each group.
+--- solution
+function partition(head, x) {
+  const a = new ListNode(0), b = new ListNode(0); let p = a, q = b;
+  for (let n = head; n; n = n.next) { if (n.val < x) { p.next = n; p = n; } else { q.next = n; q = n; } }
+  q.next = null; p.next = b.next;
+  return a.next;
+}
+--- tests
+[[1,4,3,2,5,2],3] => [1,2,2,4,3,5]
+[[2,1],2] => [1,2]
+[[],0] => []
+--- gen
+const out=[];for(let t=0;t<5;t++)out.push([Array.from({length:rnd(5000)},()=>rnd(100)),rnd(100)]);return out;
+--- brute
+function partition(head, x) { const a = []; while (head) { a.push(head.val); head = head.next; } const o = [...a.filter(v => v < x), ...a.filter(v => v >= x)]; let h = null; for (let i = o.length - 1; i >= 0; i--) h = new ListNode(o[i], h); return h; }
+--- hint
+Build two lists, “less than x” and “the rest”, then join them. Don’t forget to end the second list with null.

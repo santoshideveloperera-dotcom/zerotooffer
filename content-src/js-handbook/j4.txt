@@ -1,0 +1,338 @@
+### dom | Browser: DOM and events | The DOM: finding, changing and rendering efficiently | /dom-nodes, /dom-navigation, /searching-elements-dom, /basic-dom-node-properties, /dom-attributes-and-properties, /modifying-document, /styles-and-classes
+> The DOM is a live tree of objects built from HTML. Most performance problems come from touching it too often.
+<ul><li><b>Nodes vs elements</b>: the tree contains element nodes, text nodes and comments. <code>childNodes</code>/<code>firstChild</code> include text nodes; <code>children</code>/<code>firstElementChild</code> only elements.</li>
+<li><b>Finding</b>: <code>querySelector</code>/<code>querySelectorAll</code> (CSS selectors; the list is a static snapshot), <code>getElementById</code>, <code>closest()</code> (nearest matching ancestor, great for delegation), <code>matches()</code>. <code>getElementsByClassName</code> returns a <b>live</b> collection that updates as the DOM changes.</li>
+<li><b>Content</b>: <code>textContent</code> sets text safely; <code>innerHTML</code> parses HTML (an <b>XSS risk</b> with user data); <code>innerText</code> is style-aware and triggers layout.</li>
+<li><b>Attributes vs properties</b>: attributes are what’s written in HTML (<code>getAttribute</code>); properties are live object fields. <code>input.value</code> is the current value; <code>getAttribute("value")</code> is the initial one. <code>data-*</code> attributes map to <code>el.dataset</code>.</li>
+<li><b>Changing</b>: <code>createElement</code>, <code>append/prepend/before/after/replaceWith/remove</code>, <code>classList.add/remove/toggle</code>, <code>style.prop</code>.</li></ul>
+```dom
+document.body.innerHTML = '<ul id="list"><li class="item">A</li><li class="item">B</li></ul><input id="name" value="initial">';
+const live = document.getElementsByClassName("item");
+const snapshot = document.querySelectorAll(".item");
+const li = document.createElement("li");
+li.className = "item"; li.textContent = "C <b>safe</b>";
+document.getElementById("list").append(li);
+console.log(live.length, snapshot.length);
+console.log(document.querySelector("#list").childNodes.length, li.innerHTML);
+const input = document.getElementById("name");
+input.value = "typed";
+console.log(input.value, input.getAttribute("value"));
+li.dataset.userId = "42";
+console.log(li.outerHTML);
+```
+<h4>Rendering cost: reflow and repaint</h4>
+<p>Changing geometry (size, position, fonts, adding elements) forces <b>layout (reflow)</b>; changing only colours forces a <b>repaint</b>; <code>transform</code> and <code>opacity</code> can be handled by the compositor alone, which is why they animate smoothly. Reading layout values (<code>offsetHeight</code>, <code>getBoundingClientRect</code>) right after writing styles forces a synchronous layout. Doing that in a loop is <b>layout thrashing</b>.</p>
+```show
+// Slow: read, write, read, write... forces layout every iteration
+for (const el of items) el.style.height = el.parentNode.offsetHeight + "px";
+
+// Fast: batch reads, then batch writes
+const heights = items.map(el => el.parentNode.offsetHeight);
+items.forEach((el, i) => el.style.height = heights[i] + "px");
+
+// Insert many nodes at once with a DocumentFragment (one reflow)
+const frag = document.createDocumentFragment();
+rows.forEach(r => { const li = document.createElement("li"); li.textContent = r; frag.append(li); });
+list.append(frag);
+```
+```qa
+Q: What is the difference between textContent, innerText and innerHTML?
+A: textContent reads/writes raw text of all nodes (fast, safe). innerText is the rendered text, respecting CSS (hidden elements excluded) and triggers layout. innerHTML parses and serialises HTML; never assign untrusted strings to it.
+Q: What is the virtual DOM and why does React use it?
+A: A lightweight JavaScript description of the UI. React diffs the new description against the old one and applies the minimal DOM changes in a batch, so components can be written as if re-rendering everything without paying that cost in the real DOM.
+Q: How would you render 10,000 rows efficiently?
+A: Virtualise: render only the rows visible in the viewport plus a buffer, and reuse nodes as the user scrolls (react-window). Build DOM in fragments, avoid layout thrashing, and paginate or lazy-load data.
+```
+```pit
+innerHTML with user input (XSS).
+Reading layout properties inside loops that also write styles.
+Assuming querySelectorAll results update when the DOM changes.
+```
+
+### events | Browser: DOM and events | Events: bubbling, capturing, delegation and default actions | /introduction-browser-events, /bubbling-and-capturing, /event-delegation, /default-browser-action, /dispatch-events
+> An event travels down the tree (capture), hits the target, then bubbles back up. Delegation uses bubbling to handle many elements with one listener.
+<ul><li><b>Three phases</b>: capturing (window → target’s parent), target, bubbling (target → window). Listeners run in the bubbling phase by default; pass <code>{ capture: true }</code> to run during capture.</li>
+<li><code>event.target</code> is the element that started the event; <code>event.currentTarget</code> is the element whose listener is running.</li>
+<li><code>stopPropagation()</code> stops further travel; <code>stopImmediatePropagation()</code> also skips other listeners on the same element. Use sparingly: it breaks delegation and analytics.</li>
+<li><code>preventDefault()</code> cancels the browser’s default action (following a link, submitting a form, scrolling on touch) but not propagation.</li>
+<li>Options: <code>{ once: true }</code>, <code>{ passive: true }</code> (promise not to preventDefault, so scrolling stays smooth), <code>{ signal }</code> (remove with an AbortController).</li>
+<li>Some events don’t bubble: <code>focus</code>/<code>blur</code> (use <code>focusin</code>/<code>focusout</code>), <code>mouseenter</code>/<code>mouseleave</code>, <code>load</code>.</li></ul>
+```dom
+document.body.innerHTML = '<div id="outer"><button id="btn">Click</button></div>';
+const log = [];
+outer.addEventListener("click", () => log.push("outer capture"), { capture: true });
+outer.addEventListener("click", e => log.push("outer bubble, target=" + e.target.id + ", currentTarget=" + e.currentTarget.id));
+btn.addEventListener("click", () => log.push("button"));
+btn.click();
+console.log(log.join("\n"));
+```
+<h4>Event delegation</h4>
+<p>Instead of a listener on every item, put one on a common ancestor and use <code>event.target.closest(selector)</code> to find which item was clicked. It works for items added later, and uses less memory.</p>
+```dom
+document.body.innerHTML = '<ul id="todos"><li data-id="1">Buy milk <button class="del">x</button></li></ul>';
+todos.addEventListener("click", e => {
+  const del = e.target.closest(".del");
+  if (!del || !todos.contains(del)) return;
+  const item = del.closest("li");
+  console.log("delete todo", item.dataset.id);
+  item.remove();
+});
+todos.insertAdjacentHTML("beforeend", '<li data-id="2">Added later <button class="del">x</button></li>');
+document.querySelector('[data-id="2"] .del').click();     // still handled
+document.querySelector('[data-id="1"] .del').click();
+console.log("left:", todos.children.length);
+const ev = new CustomEvent("cart:add", { detail: { sku: "BOOK-1" }, bubbles: true });
+document.addEventListener("cart:add", e => console.log("custom event", e.detail.sku));
+todos.dispatchEvent(ev);
+```
+```quizdom
+document.body.innerHTML = '<div id="a"><p id="b"><span id="c">x</span></p></div>';
+const out = [];
+for (const id of ["a", "b", "c"]) {
+  document.getElementById(id).addEventListener("click", () => out.push(id + "-bubble"));
+  document.getElementById(id).addEventListener("click", () => out.push(id + "-capture"), true);
+}
+document.getElementById("c").click();
+console.log(out.join(" "));
+@@
+- c-bubble b-bubble a-bubble
+- a-bubble b-bubble c-bubble
+- a-capture b-capture c-bubble c-capture b-bubble a-bubble
+* a-capture b-capture c-capture c-bubble b-bubble a-bubble
+why: Capture listeners run first, top-down from a to c. At the target, current browsers also run capture listeners before bubble ones, whatever order they were added in (older browsers used the order added). Then the event bubbles up: c, b, a.
+```
+```qa
+Q: What is event delegation and why use it?
+A: Attaching one listener to a parent and using event.target (with closest) to handle events from its children. Fewer listeners, works for dynamically added children, and simpler cleanup.
+Q: target vs currentTarget?
+A: target is where the event originated (the deepest element clicked); currentTarget is the element the running listener is attached to.
+Q: How do you remove an anonymous listener?
+A: Keep a reference to the function, or pass { signal } from an AbortController and call controller.abort() to remove all listeners registered with it.
+```
+```pit
+stopPropagation breaking delegated handlers higher up.
+Non-passive touch/wheel listeners causing janky scrolling.
+Adding listeners in components without removing them.
+```
+
+### page-loading | Browser: DOM and events | Page lifecycle, script loading, async and defer | /onload-ondomcontentloaded, /script-async-defer, /onload-onerror
+> How scripts load decides how fast a page becomes usable. defer is the right default for most scripts.
+<ul><li><b>DOMContentLoaded</b>: HTML is parsed and the DOM is built (images and stylesheets may still be loading). <b>load</b>: everything, including images, has loaded. <b>beforeunload</b>: ask before leaving; <b>pagehide</b>/<b>visibilitychange</b>: the reliable places to save state or send analytics (with <code>navigator.sendBeacon</code>).</li>
+<li>A normal <code>&lt;script&gt;</code> <b>blocks HTML parsing</b> while it downloads and runs.</li>
+<li><code>defer</code>: download in parallel, run in order after parsing, before DOMContentLoaded. Best for app scripts.</li>
+<li><code>async</code>: download in parallel, run as soon as downloaded, in any order. Best for independent scripts (analytics, ads).</li>
+<li><code>type="module"</code> scripts are deferred by default.</li>
+<li>Resource hints: <code>preload</code> (needed now), <code>prefetch</code> (likely next), <code>preconnect</code> (warm up a connection). Images: <code>loading="lazy"</code>, <code>fetchpriority="high"</code> for the main image.</li></ul>
+```show
+<head>
+  <link rel="preconnect" href="https://api.example.com">
+  <link rel="preload" href="/hero.webp" as="image">
+  <script src="/app.js" defer></script>          <!-- runs after parsing, in order -->
+  <script src="https://analytics.example.com/a.js" async></script>  <!-- whenever ready -->
+</head>
+<script>
+  document.addEventListener("DOMContentLoaded", () => console.log("DOM ready"));
+  window.addEventListener("load", () => console.log("all images loaded"));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") navigator.sendBeacon("/analytics", JSON.stringify(stats));
+  });
+</script>
+```
+```qa
+Q: async vs defer?
+A: Both download without blocking parsing. defer runs scripts in document order after parsing finishes; async runs each script as soon as it arrives, in any order, possibly before parsing ends.
+Q: What are Core Web Vitals?
+A: Google’s user-experience metrics: LCP (largest contentful paint, loading speed, aim ≤ 2.5 s), INP (interaction to next paint, responsiveness, ≤ 200 ms) and CLS (cumulative layout shift, visual stability, ≤ 0.1).
+```
+```pit
+Render-blocking scripts in the head without defer.
+Relying on unload to send data (it often doesn’t fire on mobile).
+```
+
+### observers | Browser: DOM and events | MutationObserver, IntersectionObserver and ResizeObserver | /mutation-observer
+> Observers let the browser tell you about changes, instead of you polling or listening to scroll.
+<ul><li><b>IntersectionObserver</b>: tells you when an element enters or leaves the viewport (or another element). Use it for lazy loading, infinite scroll and “seen” analytics, instead of scroll listeners that run on every frame.</li>
+<li><b>ResizeObserver</b>: tells you when an element’s size changes (container-aware components, charts).</li>
+<li><b>MutationObserver</b>: tells you when the DOM changes (children, attributes, text). Its callbacks are microtasks and are batched.</li></ul>
+```dom
+document.body.innerHTML = '<ul id="feed"></ul>';
+const seen = [];
+const mo = new MutationObserver(records => {
+  for (const r of records) seen.push(r.type + ": +" + r.addedNodes.length);
+});
+mo.observe(feed, { childList: true });
+feed.append(document.createElement("li"), document.createElement("li"));
+feed.append(document.createElement("li"));
+console.log("synchronously, seen =", seen.length);
+queueMicrotask(() => console.log("after microtasks:", seen.join(" | ")));
+```
+```show
+// Infinite scroll with IntersectionObserver
+const sentinel = document.querySelector("#load-more");
+const io = new IntersectionObserver(async ([entry]) => {
+  if (!entry.isIntersecting || loading) return;
+  loading = true;
+  appendItems(await fetchPage(++page));
+  loading = false;
+}, { rootMargin: "300px" });               // start loading before it's visible
+io.observe(sentinel);
+// Clean up: io.disconnect() when the component unmounts
+```
+```qa
+Q: How would you implement infinite scroll?
+A: Place a sentinel element after the list and observe it with IntersectionObserver (with a rootMargin to prefetch). When it intersects, fetch the next page with a cursor, append items, guard against duplicate requests, and stop when there are no more pages. Virtualise if the list gets very long.
+```
+```pit
+Scroll listeners doing layout reads on every event.
+Forgetting to disconnect observers.
+```
+
+### fetch | Network and storage | fetch, AbortController and CORS | /fetch, /fetch-abort, /fetch-crossorigin, /fetch-api, /formdata, /url
+> fetch only rejects on network failure, not on HTTP errors. CORS is the browser protecting users, not your server protecting itself.
+<ul><li><code>fetch(url, options)</code> resolves as soon as headers arrive. Check <code>response.ok</code> (status 200–299) yourself; a 404 or 500 does <b>not</b> reject.</li>
+<li>Read the body once: <code>response.json()</code>, <code>.text()</code>, <code>.blob()</code>, or stream it with <code>response.body.getReader()</code> for progress.</li>
+<li>Cancel with an <code>AbortController</code>; <code>AbortSignal.timeout(ms)</code> gives a ready-made timeout.</li>
+<li>Build URLs with <code>new URL()</code> and <code>URLSearchParams</code> instead of string concatenation.</li>
+<li>Send forms and files with <code>FormData</code> (don’t set Content-Type yourself).</li>
+<li>Cookies are sent cross-origin only with <code>credentials: "include"</code> and matching server headers.</li></ul>
+```run
+async function getJSON(url, { timeoutMs = 3000, signal } = {}) {
+  const res = await fetch(url, { signal: signal ?? AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error("HTTP " + res.status);          // fetch doesn't throw on 404/500
+  return res.json();
+}
+const url = new URL("https://api.example.com/search");
+url.searchParams.set("q", "chai & samosa");
+url.searchParams.set("page", 2);
+console.log(url.toString());
+const ctrl = new AbortController();
+const p = new Promise((_, reject) => ctrl.signal.addEventListener("abort", () => reject(ctrl.signal.reason)));
+ctrl.abort(new Error("user typed again"));
+p.catch(e => console.log("aborted:", e.message));
+```
+<h4>CORS in one paragraph</h4>
+<p>Browsers block JavaScript from <i>reading</i> responses from another origin (scheme + host + port) unless the server says it’s allowed with <code>Access-Control-Allow-Origin</code>. “Simple” requests (GET/POST with basic headers) are sent directly; others (PUT, DELETE, JSON content type, custom headers) first send a <b>preflight</b> OPTIONS request asking permission. With credentials, the server must name the exact origin (not <code>*</code>) and send <code>Access-Control-Allow-Credentials: true</code>. CORS isn’t security for your API: curl and servers ignore it. Authenticate every request.</p>
+```qa
+Q: How do you cancel a previous search request when the user types again?
+A: Keep the AbortController of the in-flight request; on each new keystroke (debounced), call abort() on the old one and start a new fetch with a new controller. Ignore AbortError in the catch.
+Q: Why do I get a CORS error when Postman works?
+A: CORS is enforced by browsers only. Postman doesn’t check it. The server must return the right Access-Control-Allow-* headers (and handle the OPTIONS preflight) for your page’s origin.
+Q: fetch vs axios?
+A: fetch is built in; you check res.ok and parse JSON yourself. axios rejects on HTTP errors, parses JSON automatically, has interceptors and upload progress. Both support cancellation.
+```
+```pit
+Not checking response.ok.
+Race conditions: a slow old response overwriting a newer one (abort it or ignore stale results).
+Disabling CORS checks instead of configuring the server.
+```
+
+### storage | Network and storage | Cookies, localStorage, sessionStorage and IndexedDB | /cookie, /localstorage, /indexeddb
+> Pick storage by size, lifetime, and whether the server needs to see it. Never put secrets where JavaScript can read them.
+<table><tr><th></th><th>Cookies</th><th>localStorage</th><th>sessionStorage</th><th>IndexedDB</th></tr>
+<tr><td>Size</td><td>~4 KB each</td><td>~5–10 MB</td><td>~5 MB</td><td>Large (hundreds of MB+)</td></tr>
+<tr><td>Lifetime</td><td>Until expiry</td><td>Until cleared</td><td>Until the tab closes</td><td>Until cleared</td></tr>
+<tr><td>Sent to server</td><td>Yes, with every request</td><td>No</td><td>No</td><td>No</td></tr>
+<tr><td>API</td><td>document.cookie / headers</td><td>Sync, strings only</td><td>Sync, per tab</td><td>Async, structured data, indexes, transactions</td></tr></table>
+<ul><li><b>Cookie flags</b>: <code>HttpOnly</code> (JS can’t read it: protects session tokens from XSS), <code>Secure</code> (HTTPS only), <code>SameSite=Lax/Strict/None</code> (CSRF protection), <code>Domain</code>, <code>Path</code>, <code>Max-Age</code>.</li>
+<li>Web storage is synchronous and blocks the main thread; store small things only, and <code>JSON.stringify</code> objects. The <code>storage</code> event syncs changes across tabs.</li>
+<li>IndexedDB suits offline apps and large data; use a wrapper like idb.</li></ul>
+```dom
+localStorage.clear();
+localStorage.setItem("prefs", JSON.stringify({ theme: "dark" }));
+console.log(JSON.parse(localStorage.getItem("prefs")).theme, localStorage.getItem("missing"));
+localStorage.setItem("n", 5);
+console.log(typeof localStorage.getItem("n"));      // everything is stored as a string
+sessionStorage.setItem("step", "2");
+console.log(sessionStorage.length);
+```
+```qa
+Q: Where should you store an auth token?
+A: Prefer an HttpOnly, Secure, SameSite cookie set by the server: JavaScript can’t read it, so XSS can’t steal it (add CSRF protection). Tokens in localStorage are readable by any injected script.
+Q: localStorage vs sessionStorage?
+A: Same API. localStorage persists across tabs and restarts for the origin; sessionStorage is scoped to one tab and cleared when it closes.
+```
+```pit
+Storing tokens or personal data in localStorage.
+Large synchronous localStorage writes on every keystroke.
+Forgetting that values are strings.
+```
+
+### realtime | Network and storage | Long polling, WebSocket and Server-Sent Events | /long-polling, /websocket, /server-sent-events
+> Three ways to get updates from the server without the user refreshing. Pick by direction and scale.
+<table><tr><th></th><th>Long polling</th><th>Server-Sent Events</th><th>WebSocket</th></tr>
+<tr><td>Direction</td><td>Server → client (emulated)</td><td>Server → client</td><td>Both ways</td></tr>
+<tr><td>Transport</td><td>Repeated HTTP requests held open</td><td>One long HTTP response (text/event-stream)</td><td>Upgraded TCP connection</td></tr>
+<tr><td>Reconnect</td><td>Your code</td><td>Automatic, with Last-Event-ID</td><td>Your code (backoff + resubscribe)</td></tr>
+<tr><td>Best for</td><td>Fallback, low-frequency updates</td><td>Notifications, live scores, AI token streaming</td><td>Chat, multiplayer, collaborative editing</td></tr></table>
+```show
+// WebSocket with reconnect and heartbeat
+function connect(url, onMessage, attempt = 0) {
+  const ws = new WebSocket(url);
+  let ping;
+  ws.onopen = () => { attempt = 0; ping = setInterval(() => ws.send('{"type":"ping"}'), 25000); };
+  ws.onmessage = e => onMessage(JSON.parse(e.data));
+  ws.onclose = () => {
+    clearInterval(ping);
+    const delay = Math.min(30000, 1000 * 2 ** attempt) + Math.random() * 1000;   // backoff + jitter
+    setTimeout(() => connect(url, onMessage, attempt + 1), delay);
+  };
+  return ws;
+}
+
+// Server-Sent Events: the browser reconnects for you
+const es = new EventSource("/orders/42/stream");
+es.addEventListener("status", e => render(JSON.parse(e.data)));
+```
+```qa
+Q: How do you scale WebSockets across many servers?
+A: Load-balance connections (sticky by connection), keep a registry of which server holds which user, and fan out messages between servers with Redis pub/sub or Kafka. Each server holds tens of thousands of idle connections.
+Q: Why might you pick SSE over WebSockets?
+A: Updates only flow from server to client, it works over plain HTTP (proxies, HTTP/2 multiplexing, auth cookies), reconnects automatically, and is simpler to scale.
+```
+```pit
+No reconnect logic, or reconnecting all clients at once after an outage (add jitter).
+Missed messages during reconnect (resume from the last event ID or sequence number).
+```
+
+### regex | Regular expressions | Regular expressions you’ll actually use | /regexp-introduction, /regexp-character-classes, /regexp-quantifiers, /regexp-greedy-and-lazy, /regexp-groups, /regexp-lookahead-lookbehind, /regexp-catastrophic-backtracking, /regexp-methods
+> A small set of regex features covers most interview and real-world tasks. Know greedy vs lazy and the g flag’s statefulness.
+<ul><li><b>Classes</b>: <code>\d</code> digit, <code>\w</code> word character, <code>\s</code> whitespace, <code>.</code> any character except newline (all of them with the <code>s</code> flag); capitals negate (<code>\D</code>).</li>
+<li><b>Anchors</b>: <code>^</code> start, <code>$</code> end (per line with <code>m</code>), <code>\b</code> word boundary.</li>
+<li><b>Quantifiers</b>: <code>* + ? {n,m}</code> are <b>greedy</b> (match as much as possible); add <code>?</code> to make them <b>lazy</b>.</li>
+<li><b>Groups</b>: <code>( )</code> captures, <code>(?&lt;name&gt; )</code> names, <code>(?: )</code> groups without capturing. <b>Lookarounds</b>: <code>(?=…)</code>, <code>(?!…)</code>, <code>(?&lt;=…)</code>, <code>(?&lt;!…)</code> check without consuming.</li>
+<li><b>Flags</b>: <code>g</code> all matches, <code>i</code> ignore case, <code>m</code> multiline, <code>s</code> dotAll, <code>u</code> Unicode (needed for <code>\p{L}</code> letters and <code>\p{M}</code> marks), <code>y</code> sticky.</li>
+<li><b>Methods</b>: <code>str.match</code>, <code>str.matchAll</code> (iterator of all matches with groups), <code>str.replace</code>/<code>replaceAll</code> (with <code>$1</code> or a function), <code>re.test</code>, <code>re.exec</code>, <code>str.split</code>.</li></ul>
+```run
+console.log("<b>bold</b><i>it</i>".match(/<.+>/)[0]);      // greedy
+console.log("<b>bold</b><i>it</i>".match(/<.+?>/)[0]);     // lazy
+const date = /(?<d>\d{2})-(?<m>\d{2})-(?<y>\d{4})/;
+console.log("25-12-2026".replace(date, "$<y>-$<m>-$<d>"));
+const text = "Call 98765 43210 or 91234-56789";
+console.log([...text.matchAll(/(\d{5})[\s-]?(\d{5})/g)].map(m => m[1] + m[2]));
+console.log("1234567.891".replace(/\B(?=(\d{3})+(?!\d))/g, ","));   // lookahead
+const g = /a/g;
+console.log(g.test("aa"), g.test("aa"), g.test("aa"));             // lastIndex is stateful!
+console.log("Pune Delhi  Mumbai".split(/\s+/), /^\p{L}+$/u.test("नमस्ते"), /^[\p{L}\p{M}]+$/u.test("नमस्ते"));   // Indic vowel signs are marks (\p{M}), not letters
+```
+<p><b>Catastrophic backtracking</b>: nested quantifiers like <code>(a+)+$</code> can take exponential time on inputs that almost match, freezing a page or a Node server (ReDoS). Avoid nested quantifiers on user input, and add length limits.</p>
+```quiz
+const re = /\d+/g;
+console.log(re.test("123"), re.test("123"), re.lastIndex);
+@@
+- true true 0
+* true false 0
+- true false 3
+- true true 3
+why: With the g flag, test() starts from lastIndex. The first call matches and sets lastIndex to 3; the second starts at 3, finds nothing, returns false and resets lastIndex to 0.
+```
+```qa
+Q: Validate an Indian mobile number.
+A: /^(?:\+91[\s-]?)?[6-9]\d{9}$/ — optional +91, then 10 digits starting with 6–9. For real apps, prefer a library like libphonenumber.
+Q: Why reuse a regex with the g flag carefully?
+A: test and exec with g (or y) remember lastIndex between calls, so the same regex object gives alternating results across strings. Create a new regex or reset lastIndex.
+```
+```pit
+Validating emails or HTML with complex regexes.
+Shared global regexes with the g flag.
+Nested quantifiers on user input (ReDoS).
+```

@@ -1,0 +1,15 @@
+{
+  "name": "zero-to-offer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interview-prep site: animated DSA lessons and patterns, 263 judged coding problems, LLD, system design playground, AI mock interviews.",
+  "scripts": {
+    "start": "npx --yes serve public",
+    "verify:problems": "python3 scripts/verify-problems.py",
+    "build:problems": "python3 scripts/build-problems.py",
+    "build:judge": "python3 scripts/build-judge.py",
+    "build:lld": "python3 scripts/build-lld.py",
+    "build:js-handbook": "python3 scripts/build-js-handbook.py",
+    "build": "npm run build:problems && npm run build:judge"
+  }
+}

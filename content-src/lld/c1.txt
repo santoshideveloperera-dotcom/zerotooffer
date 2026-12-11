@@ -1,0 +1,707 @@
+@@@ srp.before.ts
+// One class does three unrelated jobs: maths, formatting and saving.
+class Invoice {
+  constructor(public items: { name: string; price: number }[]) {}
+  total() { return this.items.reduce((s, i) => s + i.price, 0); }
+  print() { return "INVOICE total=" + this.total(); }   // formatting job
+  saveToDb() { /* SQL here */ }                           // persistence job
+}
+@@@ srp.ts
+type Item = { name: string; price: number };
+
+// 1. Only knows the business rule: how to total an invoice
+class Invoice {
+  constructor(readonly items: Item[]) {}
+  total(): number {
+    return this.items.reduce((sum, i) => sum + i.price, 0);
+  }
+}
+
+// 2. Only knows how to format an invoice
+class InvoicePrinter {
+  print(inv: Invoice): string {
+    return inv.items.map(i => i.name + ": " + i.price).join("\n") +
+      "\nTotal: " + inv.total();
+  }
+}
+
+// 3. Only knows how to store an invoice
+class InvoiceRepository {
+  private rows: Invoice[] = [];
+  save(inv: Invoice): void { this.rows.push(inv); }
+  count(): number { return this.rows.length; }
+}
+
+const invoice = new Invoice([{ name: "Book", price: 400 }, { name: "Pen", price: 50 }]);
+console.log(new InvoicePrinter().print(invoice));
+const repo = new InvoiceRepository();
+repo.save(invoice);
+console.log("Saved invoices: " + repo.count());
+@@@ srp.java
+import java.util.*;
+
+record Item(String name, int price) {}
+
+// 1. Only knows the business rule: how to total an invoice
+class Invoice {
+  final List<Item> items;
+  Invoice(List<Item> items) { this.items = items; }
+  int total() { return items.stream().mapToInt(Item::price).sum(); }
+}
+
+// 2. Only knows how to format an invoice
+class InvoicePrinter {
+  String print(Invoice inv) {
+    StringBuilder sb = new StringBuilder();
+    for (Item i : inv.items) sb.append(i.name()).append(": ").append(i.price()).append("\n");
+    return sb.append("Total: ").append(inv.total()).toString();
+  }
+}
+
+// 3. Only knows how to store an invoice
+class InvoiceRepository {
+  private final List<Invoice> rows = new ArrayList<>();
+  void save(Invoice inv) { rows.add(inv); }
+  int count() { return rows.size(); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    Invoice invoice = new Invoice(List.of(new Item("Book", 400), new Item("Pen", 50)));
+    System.out.println(new InvoicePrinter().print(invoice));
+    InvoiceRepository repo = new InvoiceRepository();
+    repo.save(invoice);
+    System.out.println("Saved invoices: " + repo.count());
+  }
+}
+@@@ ocp.before.ts
+// Every new discount type means editing this function again.
+function discount(type: string, amount: number): number {
+  if (type === "festive") return amount * 0.2;
+  else if (type === "student") return amount * 0.1;
+  else if (type === "none") return 0;
+  throw new Error("Unknown type"); // add "employee"? edit, retest, redeploy
+}
+@@@ ocp.ts
+// The checkout is CLOSED for modification: it never changes.
+// It is OPEN for extension: new rules are new classes.
+interface DiscountRule {
+  applies(amount: number): boolean;
+  discount(amount: number): number;
+}
+
+class FestiveSale implements DiscountRule {
+  applies() { return true; }
+  discount(amount: number) { return amount * 0.2; }
+}
+
+class BigOrder implements DiscountRule {
+  applies(amount: number) { return amount >= 5000; }
+  discount() { return 500; }
+}
+
+class Checkout {
+  constructor(private rules: DiscountRule[]) {}
+  pay(amount: number): number {
+    const best = Math.max(0, ...this.rules.filter(r => r.applies(amount)).map(r => r.discount(amount)));
+    return amount - best;
+  }
+}
+
+// Adding a rule = adding a class, not editing Checkout
+const checkout = new Checkout([new FestiveSale(), new BigOrder()]);
+console.log(checkout.pay(1000)); // 800
+console.log(checkout.pay(6000)); // 4800
+@@@ ocp.java
+import java.util.*;
+
+// The checkout is CLOSED for modification: it never changes.
+// It is OPEN for extension: new rules are new classes.
+interface DiscountRule {
+  boolean applies(double amount);
+  double discount(double amount);
+}
+
+class FestiveSale implements DiscountRule {
+  public boolean applies(double amount) { return true; }
+  public double discount(double amount) { return amount * 0.2; }
+}
+
+class BigOrder implements DiscountRule {
+  public boolean applies(double amount) { return amount >= 5000; }
+  public double discount(double amount) { return 500; }
+}
+
+class Checkout {
+  private final List<DiscountRule> rules;
+  Checkout(List<DiscountRule> rules) { this.rules = rules; }
+  double pay(double amount) {
+    double best = rules.stream().filter(r -> r.applies(amount))
+        .mapToDouble(r -> r.discount(amount)).max().orElse(0);
+    return amount - best;
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // Adding a rule = adding a class, not editing Checkout
+    Checkout checkout = new Checkout(List.of(new FestiveSale(), new BigOrder()));
+    System.out.println(checkout.pay(1000)); // 800.0
+    System.out.println(checkout.pay(6000)); // 4800.0
+  }
+}
+@@@ lsp.before.ts
+class Bird { fly() { return "flying"; } }
+class Penguin extends Bird {
+  fly(): string { throw new Error("Penguins can't fly"); } // breaks every caller of Bird.fly()
+}
+@@@ lsp.ts
+// Only promise what EVERY subtype can really do.
+abstract class Bird {
+  constructor(readonly name: string) {}
+  eat() { return this.name + " eats"; }
+}
+
+// Flying is a separate ability, only for birds that can fly
+interface Flyer { fly(): string; }
+
+class Sparrow extends Bird implements Flyer {
+  fly() { return this.name + " flies"; }
+}
+
+class Penguin extends Bird {
+  swim() { return this.name + " swims"; }
+}
+
+// Works for ANY Bird: no subtype can surprise it
+function feedAll(birds: Bird[]) { return birds.map(b => b.eat()); }
+// Only accepts things that really fly
+function migrate(flyers: Flyer[]) { return flyers.map(f => f.fly()); }
+
+const sparrow = new Sparrow("Sparrow"), penguin = new Penguin("Penguin");
+console.log(feedAll([sparrow, penguin]).join(", "));
+console.log(migrate([sparrow]).join(", "));
+console.log(penguin.swim());
+@@@ lsp.java
+import java.util.*;
+
+// Only promise what EVERY subtype can really do.
+abstract class Bird {
+  final String name;
+  Bird(String name) { this.name = name; }
+  String eat() { return name + " eats"; }
+}
+
+// Flying is a separate ability, only for birds that can fly
+interface Flyer { String fly(); }
+
+class Sparrow extends Bird implements Flyer {
+  Sparrow() { super("Sparrow"); }
+  public String fly() { return name + " flies"; }
+}
+
+class Penguin extends Bird {
+  Penguin() { super("Penguin"); }
+  String swim() { return name + " swims"; }
+}
+
+class Main {
+  // Works for ANY Bird: no subtype can surprise it
+  static void feedAll(List<Bird> birds) { birds.forEach(b -> System.out.println(b.eat())); }
+  // Only accepts things that really fly
+  static void migrate(List<Flyer> flyers) { flyers.forEach(f -> System.out.println(f.fly())); }
+
+  public static void main(String[] args) {
+    Sparrow sparrow = new Sparrow();
+    Penguin penguin = new Penguin();
+    feedAll(List.of(sparrow, penguin));
+    migrate(List.of(sparrow));
+    System.out.println(penguin.swim());
+  }
+}
+@@@ isp.before.ts
+interface Machine { print(doc: string): void; scan(): string; fax(to: string): void; }
+// A cheap printer is forced to "implement" things it can't do
+class BasicPrinter implements Machine {
+  print(doc: string) { console.log(doc); }
+  scan(): string { throw new Error("Not supported"); }
+  fax(to: string) { throw new Error("Not supported"); }
+}
+@@@ isp.ts
+// Small, focused interfaces instead of one fat one
+interface Printer { print(doc: string): string; }
+interface Scanner { scan(): string; }
+
+// A basic printer implements only what it can do
+class BasicPrinter implements Printer {
+  print(doc: string) { return "Printed: " + doc; }
+}
+
+// An office machine combines several small interfaces
+class OfficeMachine implements Printer, Scanner {
+  print(doc: string) { return "Printed: " + doc; }
+  scan() { return "Scanned page"; }
+}
+
+// Clients depend only on the method they actually use
+function printReport(p: Printer) { return p.print("Q3 report"); }
+function digitise(s: Scanner) { return s.scan(); }
+
+console.log(printReport(new BasicPrinter()));
+console.log(printReport(new OfficeMachine()));
+console.log(digitise(new OfficeMachine()));
+@@@ isp.java
+// Small, focused interfaces instead of one fat one
+interface Printer { String print(String doc); }
+interface Scanner { String scan(); }
+
+// A basic printer implements only what it can do
+class BasicPrinter implements Printer {
+  public String print(String doc) { return "Printed: " + doc; }
+}
+
+// An office machine combines several small interfaces
+class OfficeMachine implements Printer, Scanner {
+  public String print(String doc) { return "Printed: " + doc; }
+  public String scan() { return "Scanned page"; }
+}
+
+class Main {
+  // Clients depend only on the method they actually use
+  static String printReport(Printer p) { return p.print("Q3 report"); }
+  static String digitise(Scanner s) { return s.scan(); }
+
+  public static void main(String[] args) {
+    System.out.println(printReport(new BasicPrinter()));
+    System.out.println(printReport(new OfficeMachine()));
+    System.out.println(digitise(new OfficeMachine()));
+  }
+}
+@@@ dip.before.ts
+class MySqlDatabase { insert(row: object) { /* SQL */ } }
+class OrderService {
+  private db = new MySqlDatabase(); // high-level code welded to a low-level detail
+  place(order: object) { this.db.insert(order); }
+}
+@@@ dip.ts
+// High-level policy defines the abstraction it needs...
+interface OrderStore {
+  save(id: string, total: number): void;
+  all(): string[];
+}
+
+class OrderService {
+  constructor(private store: OrderStore) {} // depends on the interface, not MySQL
+  place(id: string, total: number) {
+    if (total <= 0) throw new Error("Empty order");
+    this.store.save(id, total);
+  }
+}
+
+// ...and low-level details implement it
+class InMemoryStore implements OrderStore {
+  private rows: string[] = [];
+  save(id: string, total: number) { this.rows.push(id + "=" + total); }
+  all() { return this.rows; }
+}
+
+class LoggingStore implements OrderStore {
+  constructor(private inner: OrderStore) {}
+  save(id: string, total: number) { console.log("saving " + id); this.inner.save(id, total); }
+  all() { return this.inner.all(); }
+}
+
+// Swap the detail without touching OrderService
+const store = new LoggingStore(new InMemoryStore());
+const service = new OrderService(store);
+service.place("A1", 499);
+console.log(store.all());
+@@@ dip.java
+import java.util.*;
+
+// High-level policy defines the abstraction it needs...
+interface OrderStore {
+  void save(String id, int total);
+  List<String> all();
+}
+
+class OrderService {
+  private final OrderStore store; // depends on the interface, not MySQL
+  OrderService(OrderStore store) { this.store = store; }
+  void place(String id, int total) {
+    if (total <= 0) throw new IllegalArgumentException("Empty order");
+    store.save(id, total);
+  }
+}
+
+// ...and low-level details implement it
+class InMemoryStore implements OrderStore {
+  private final List<String> rows = new ArrayList<>();
+  public void save(String id, int total) { rows.add(id + "=" + total); }
+  public List<String> all() { return rows; }
+}
+
+class LoggingStore implements OrderStore {
+  private final OrderStore inner;
+  LoggingStore(OrderStore inner) { this.inner = inner; }
+  public void save(String id, int total) { System.out.println("saving " + id); inner.save(id, total); }
+  public List<String> all() { return inner.all(); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // Swap the detail without touching OrderService
+    OrderStore store = new LoggingStore(new InMemoryStore());
+    OrderService service = new OrderService(store);
+    service.place("A1", 499);
+    System.out.println(store.all());
+  }
+}
+@@@ singleton.before.ts
+// Anyone can create their own config, so settings drift apart
+const a = new Map([["currency", "INR"]]);
+const b = new Map(); // a second "config" that knows nothing
+@@@ singleton.ts
+class AppConfig {
+  private static instance: AppConfig | null = null;
+  private settings = new Map<string, string>();
+
+  // private: nobody outside can call `new AppConfig()`
+  private constructor() { this.settings.set("currency", "INR"); }
+
+  // the one global access point, created lazily on first use
+  static getInstance(): AppConfig {
+    if (!AppConfig.instance) AppConfig.instance = new AppConfig();
+    return AppConfig.instance;
+  }
+
+  get(key: string) { return this.settings.get(key); }
+  set(key: string, value: string) { this.settings.set(key, value); }
+}
+
+const a = AppConfig.getInstance();
+const b = AppConfig.getInstance();
+a.set("theme", "dark");
+console.log(a === b);          // true: same object
+console.log(b.get("theme"));   // dark
+// In JS/TS, an ES module that exports one object is already a singleton:
+// export const config = new Config();
+@@@ singleton.java
+import java.util.*;
+
+class AppConfig {
+  private final Map<String, String> settings = new HashMap<>();
+
+  // private: nobody outside can call new AppConfig()
+  private AppConfig() { settings.put("currency", "INR"); }
+
+  // Holder idiom: lazy AND thread-safe, the JVM loads Holder once
+  private static class Holder { static final AppConfig INSTANCE = new AppConfig(); }
+
+  // the one global access point
+  static AppConfig getInstance() { return Holder.INSTANCE; }
+
+  String get(String key) { return settings.get(key); }
+  synchronized void set(String key, String value) { settings.put(key, value); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    AppConfig a = AppConfig.getInstance();
+    AppConfig b = AppConfig.getInstance();
+    a.set("theme", "dark");
+    System.out.println(a == b);           // true: same object
+    System.out.println(b.get("theme"));   // dark
+    // Alternative: enum AppConfig { INSTANCE; } is also safe and simple
+  }
+}
+@@@ factory-method.before.ts
+class NotificationService {
+  send(channel: string, msg: string) {
+    // creation logic tangled with business logic, repeated everywhere
+    if (channel === "email") new EmailSender().deliver(msg);
+    else if (channel === "sms") new SmsSender().deliver(msg);
+  }
+}
+@@@ factory-method.ts
+interface Channel { deliver(msg: string): string; }
+
+class EmailChannel implements Channel {
+  deliver(msg: string) { return "Email: " + msg; }
+}
+class SmsChannel implements Channel {
+  deliver(msg: string) { return "SMS: " + msg.slice(0, 160); }
+}
+
+// The creator: shared workflow, but the "what to create" step is left to subclasses
+abstract class Notifier {
+  protected abstract createChannel(): Channel;   // the factory method
+
+  notify(msg: string): string {
+    const channel = this.createChannel();        // no `new EmailChannel()` here
+    return channel.deliver("[OrderApp] " + msg);
+  }
+}
+
+class EmailNotifier extends Notifier {
+  protected createChannel() { return new EmailChannel(); }
+}
+class SmsNotifier extends Notifier {
+  protected createChannel() { return new SmsChannel(); }
+}
+
+const notifiers: Notifier[] = [new EmailNotifier(), new SmsNotifier()];
+notifiers.forEach(n => console.log(n.notify("Your order is out for delivery")));
+@@@ factory-method.java
+interface Channel { String deliver(String msg); }
+
+class EmailChannel implements Channel {
+  public String deliver(String msg) { return "Email: " + msg; }
+}
+class SmsChannel implements Channel {
+  public String deliver(String msg) { return "SMS: " + msg.substring(0, Math.min(160, msg.length())); }
+}
+
+// The creator: shared workflow, but the "what to create" step is left to subclasses
+abstract class Notifier {
+  protected abstract Channel createChannel();   // the factory method
+
+  String notify(String msg) {
+    Channel channel = createChannel();            // no new EmailChannel() here
+    return channel.deliver("[OrderApp] " + msg);
+  }
+}
+
+class EmailNotifier extends Notifier {
+  protected Channel createChannel() { return new EmailChannel(); }
+}
+class SmsNotifier extends Notifier {
+  protected Channel createChannel() { return new SmsChannel(); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    Notifier[] notifiers = { new EmailNotifier(), new SmsNotifier() };
+    for (Notifier n : notifiers) System.out.println(n.notify("Your order is out for delivery"));
+  }
+}
+@@@ abstract-factory.before.ts
+// Easy to mix families by mistake: a dark button with a light checkbox
+const button = isDark ? new DarkButton() : new LightButton();
+const checkbox = new LightCheckbox(); // oops, forgot the check here
+@@@ abstract-factory.ts
+// Products
+interface Button { render(): string; }
+interface Checkbox { render(): string; }
+
+class LightButton implements Button { render() { return "[ light button ]"; } }
+class DarkButton implements Button { render() { return "[ dark button ]"; } }
+class LightCheckbox implements Checkbox { render() { return "( light checkbox )"; } }
+class DarkCheckbox implements Checkbox { render() { return "( dark checkbox )"; } }
+
+// The abstract factory: one method per product in the family
+interface ThemeFactory {
+  createButton(): Button;
+  createCheckbox(): Checkbox;
+}
+
+class LightTheme implements ThemeFactory {
+  createButton() { return new LightButton(); }
+  createCheckbox() { return new LightCheckbox(); }
+}
+class DarkTheme implements ThemeFactory {
+  createButton() { return new DarkButton(); }
+  createCheckbox() { return new DarkCheckbox(); }
+}
+
+// Client code never names a concrete class, so families can't be mixed
+function renderSettings(f: ThemeFactory) {
+  return f.createButton().render() + " " + f.createCheckbox().render();
+}
+
+console.log(renderSettings(new LightTheme()));
+console.log(renderSettings(new DarkTheme()));
+@@@ abstract-factory.java
+// Products
+interface Button { String render(); }
+interface Checkbox { String render(); }
+
+class LightButton implements Button { public String render() { return "[ light button ]"; } }
+class DarkButton implements Button { public String render() { return "[ dark button ]"; } }
+class LightCheckbox implements Checkbox { public String render() { return "( light checkbox )"; } }
+class DarkCheckbox implements Checkbox { public String render() { return "( dark checkbox )"; } }
+
+// The abstract factory: one method per product in the family
+interface ThemeFactory {
+  Button createButton();
+  Checkbox createCheckbox();
+}
+
+class LightTheme implements ThemeFactory {
+  public Button createButton() { return new LightButton(); }
+  public Checkbox createCheckbox() { return new LightCheckbox(); }
+}
+class DarkTheme implements ThemeFactory {
+  public Button createButton() { return new DarkButton(); }
+  public Checkbox createCheckbox() { return new DarkCheckbox(); }
+}
+
+class Main {
+  // Client code never names a concrete class, so families can't be mixed
+  static String renderSettings(ThemeFactory f) {
+    return f.createButton().render() + " " + f.createCheckbox().render();
+  }
+  public static void main(String[] args) {
+    System.out.println(renderSettings(new LightTheme()));
+    System.out.println(renderSettings(new DarkTheme()));
+  }
+}
+@@@ builder.before.ts
+// Which argument is which? What if I only want to set the timeout?
+const req = new HttpRequest("POST", "/orders", null, { "X-Id": "1" }, '{"qty":2}', 3000, true, 2);
+@@@ builder.ts
+class HttpRequest {
+  constructor(
+    readonly method: string, readonly url: string,
+    readonly headers: Record<string, string>, readonly body: string | null,
+    readonly timeoutMs: number, readonly retries: number) {}
+}
+
+class RequestBuilder {
+  private method = "GET";
+  private headers: Record<string, string> = {};
+  private body: string | null = null;
+  private timeoutMs = 5000;
+  private retries = 0;
+  constructor(private url: string) {}
+
+  // each step returns `this`, so calls chain fluently
+  post(body: object) { this.method = "POST"; this.body = JSON.stringify(body); return this; }
+  header(k: string, v: string) { this.headers[k] = v; return this; }
+  timeout(ms: number) { this.timeoutMs = ms; return this; }
+  retry(n: number) { this.retries = n; return this; }
+
+  // validate once, then create an immutable object
+  build(): HttpRequest {
+    if (this.method === "POST" && !this.body) throw new Error("POST needs a body");
+    return new HttpRequest(this.method, this.url, { ...this.headers }, this.body, this.timeoutMs, this.retries);
+  }
+}
+
+const req = new RequestBuilder("/orders")
+  .post({ qty: 2 })
+  .header("Idempotency-Key", "abc-123")
+  .timeout(3000)
+  .build();
+console.log(req.method, req.url, req.body, req.timeoutMs, req.retries);
+@@@ builder.java
+import java.util.*;
+
+class HttpRequest {
+  final String method, url, body;
+  final Map<String, String> headers;
+  final int timeoutMs, retries;
+
+  private HttpRequest(Builder b) {   // only the builder can construct it
+    method = b.method; url = b.url; body = b.body;
+    headers = Map.copyOf(b.headers); timeoutMs = b.timeoutMs; retries = b.retries;
+  }
+
+  static Builder to(String url) { return new Builder(url); }
+
+  static class Builder {
+    private String method = "GET", body = null;
+    private final String url;
+    private final Map<String, String> headers = new HashMap<>();
+    private int timeoutMs = 5000, retries = 0;
+    Builder(String url) { this.url = url; }
+
+    // each step returns this, so calls chain fluently
+    Builder post(String json) { method = "POST"; body = json; return this; }
+    Builder header(String k, String v) { headers.put(k, v); return this; }
+    Builder timeout(int ms) { timeoutMs = ms; return this; }
+    Builder retry(int n) { retries = n; return this; }
+
+    // validate once, then create an immutable object
+    HttpRequest build() {
+      if (method.equals("POST") && body == null) throw new IllegalStateException("POST needs a body");
+      return new HttpRequest(this);
+    }
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+    HttpRequest req = HttpRequest.to("/orders")
+        .post("{\"qty\":2}")
+        .header("Idempotency-Key", "abc-123")
+        .timeout(3000)
+        .build();
+    System.out.println(req.method + " " + req.url + " " + req.body + " " + req.timeoutMs + " " + req.retries);
+  }
+}
+@@@ prototype.before.ts
+// Rebuilding a complex object from scratch each time is slow and repetitive
+const card = new Shape("card", 300, 200);
+card.style = loadThemeFromServer(); // expensive setup
+card.shadow = computeShadow();      // more expensive setup
+@@@ prototype.ts
+interface Prototype<T> { clone(): T; }
+
+class Shape implements Prototype<Shape> {
+  constructor(public kind: string, public w: number, public h: number,
+              public style: { color: string; tags: string[] }) {}
+
+  // copy myself, deeply enough that the copy can't change the original
+  clone(): Shape {
+    return new Shape(this.kind, this.w, this.h,
+      { color: this.style.color, tags: [...this.style.tags] });
+  }
+}
+
+// A registry of ready-made templates (often loaded once, at startup)
+const templates = new Map<string, Shape>([
+  ["card", new Shape("card", 300, 200, { color: "white", tags: ["shadow"] })],
+  ["badge", new Shape("badge", 80, 24, { color: "teal", tags: ["round"] })],
+]);
+
+const a = templates.get("card")!.clone();
+a.style.color = "yellow";
+a.style.tags.push("highlight");
+const b = templates.get("card")!.clone();
+
+console.log(a.style.color, a.style.tags.join("+")); // yellow shadow+highlight
+console.log(b.style.color, b.style.tags.join("+")); // white shadow  (template untouched)
+// JS shortcut for plain data: structuredClone(obj)
+@@@ prototype.java
+import java.util.*;
+
+class Style {
+  String color; List<String> tags;
+  Style(String color, List<String> tags) { this.color = color; this.tags = new ArrayList<>(tags); }
+}
+
+class Shape {
+  String kind; int w, h; Style style;
+  Shape(String kind, int w, int h, Style style) { this.kind = kind; this.w = w; this.h = h; this.style = style; }
+
+  // copy constructor-style clone: deep enough that the copy can't change the original
+  Shape copy() { return new Shape(kind, w, h, new Style(style.color, style.tags)); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // A registry of ready-made templates
+    Map<String, Shape> templates = Map.of(
+        "card", new Shape("card", 300, 200, new Style("white", List.of("shadow"))),
+        "badge", new Shape("badge", 80, 24, new Style("teal", List.of("round"))));
+
+    Shape a = templates.get("card").copy();
+    a.style.color = "yellow";
+    a.style.tags.add("highlight");
+    Shape b = templates.get("card").copy();
+
+    System.out.println(a.style.color + " " + String.join("+", a.style.tags)); // yellow shadow+highlight
+    System.out.println(b.style.color + " " + String.join("+", b.style.tags)); // white shadow
+  }
+}

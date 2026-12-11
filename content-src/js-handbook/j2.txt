@@ -1,0 +1,502 @@
+### numbers | Data types | Numbers, floating point and BigInt | /number, /bigint
+> All JavaScript numbers are 64-bit floating point. That explains 0.1 + 0.2, NaN and the safe-integer limit.
+<p>The <code>number</code> type is an IEEE-754 double. Many decimals (like 0.1) can’t be stored exactly in binary, so small rounding errors appear. Integers are exact only up to <code>Number.MAX_SAFE_INTEGER</code> (2<sup>53</sup> − 1 ≈ 9 × 10<sup>15</sup>); beyond that, use <b>BigInt</b> (<code>123n</code>), which can’t be mixed with numbers in maths.</p>
+```run
+console.log(0.1 + 0.2, 0.1 + 0.2 === 0.3);
+console.log(Math.abs(0.1 + 0.2 - 0.3) < Number.EPSILON);   // compare with a tolerance
+console.log((0.1 + 0.2).toFixed(2), Math.round(1.005 * 100) / 100);   // 1, not 1.01: 1.005 is really 1.00499…
+console.log(Number.MAX_SAFE_INTEGER + 2, 9007199254740993n + 2n);
+console.log(1 / 0, -1 / 0, 0 / 0, typeof NaN);
+```
+<h4>Parsing</h4>
+<ul><li><code>Number("12px")</code> is NaN: the whole string must be numeric.</li>
+<li><code>parseInt("12px")</code> is 12 and <code>parseFloat("1.5em")</code> is 1.5: they read until the first invalid character. Always pass a radix: <code>parseInt(s, 10)</code>.</li>
+<li><code>Number.isInteger</code>, <code>Number.isFinite</code>, <code>Number.isNaN</code> don’t convert their argument; the old global versions do.</li></ul>
+<p><b>Money</b>: store amounts as integers in the smallest unit (paise, cents), or use a decimal library. Format for display with <code>Intl.NumberFormat</code>.</p>
+```run
+console.log(parseInt("08"), parseInt("0x1F"), parseInt("101", 2), Number("12px"));
+console.log(["1", "2", "3"].map(parseInt));
+console.log(new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(1234567.5));
+```
+```quiz
+console.log(["10", "10", "10"].map(parseInt));
+@@
+- [ 10, 10, 10 ]
+* [ 10, NaN, 2 ]
+- [ 10, NaN, NaN ]
+- [ 1, 10, 100 ]
+why: map passes (value, index), so parseInt gets the index as the radix: parseInt("10", 0) uses radix 10 → 10; radix 1 is invalid → NaN; radix 2 reads "10" as binary → 2.
+```
+```qa
+Q: Why is 0.1 + 0.2 not 0.3, and how do you handle it?
+A: 0.1 and 0.2 have no exact binary representation, so their sum is 0.30000000000000004. Compare with a tolerance (Number.EPSILON), round for display with toFixed, and do money in integer paise/cents or with a decimal library.
+Q: What is the largest safe integer?
+A: 2^53 − 1 (Number.MAX_SAFE_INTEGER). Larger IDs (like 64-bit database or Twitter IDs) should be strings or BigInt, or they lose precision.
+```
+```pit
+Using floats for money.
+parseInt without a radix, and passing parseInt directly to map.
+Large numeric IDs parsed from JSON losing precision.
+```
+
+### strings | Data types | Strings and Unicode | /string, /unicode
+> Strings are immutable sequences of UTF-16 code units. Every “change” creates a new string.
+<p>You can read characters by index (<code>s[0]</code>, <code>s.at(-1)</code>) but never change them in place. Methods like <code>toUpperCase</code>, <code>slice</code>, <code>replace</code> and <code>trim</code> return new strings.</p>
+<p>Know the slicing methods: <code>slice(start, end)</code> (negative indexes allowed — use this one), <code>substring(start, end)</code> (swaps arguments if start &gt; end, negatives become 0), and the deprecated <code>substr</code>.</p>
+```run
+const s = "Hello";
+s[0] = "J";                        // silently ignored: strings are immutable
+console.log(s, s.at(-1), s.slice(1, 3), s.slice(-3));
+console.log("a-b-c".split("-"), ["a", "b"].join("+"), "ab".repeat(3));
+console.log(" pad ".trim(), "5".padStart(3, "0"), "Pune".includes("un"));
+console.log("a.b.c".replaceAll(".", "/"), "Hello".localeCompare("hello", "en", { sensitivity: "base" }));
+```
+<h4>Unicode gotchas</h4>
+<p>Strings use UTF-16, so characters outside the basic plane (most emoji) take <b>two code units</b>. <code>length</code> counts code units, not what users see as characters. Iterating with <code>for...of</code> or spreading <code>[...s]</code> walks by code point, which is closer; for true “characters” (grapheme clusters like 👨‍👩‍👧) use <code>Intl.Segmenter</code>.</p>
+```run
+const e = "😀";
+console.log(e.length, [...e].length, "नमस्ते".length);
+const family = "👨‍👩‍👧";
+console.log(family.length, [...family].length, [...new Intl.Segmenter().segment(family)].length);
+```
+```quiz
+const str = "abc";
+str.toUpperCase();
+console.log(str, str.split("").reverse().join(""));
+@@
+- ABC cba
+* abc cba
+- abc CBA
+- ABC CBA
+why: toUpperCase returns a new string that’s thrown away; str itself never changes. split/reverse/join reverses the characters.
+```
+```qa
+Q: How do you reverse a string correctly, including emoji?
+A: [...str].reverse().join("") handles code points (most emoji). For combined graphemes (family emoji, letters with combining accents), segment with Intl.Segmenter first.
+Q: Why is building a string with += in a loop sometimes slow?
+A: Each += creates a new string. Engines optimise this well today, but for very large outputs, pushing to an array and calling join once is predictable.
+```
+```pit
+Using length to limit user-visible characters (emoji and Indic scripts count differently).
+Expecting string methods to modify the original string.
+```
+
+### arrays | Data types | Arrays and array methods | /array, /array-methods
+> Know which methods mutate the array and which return a new one. Interviewers check this constantly.
+<p><b>Mutating</b> methods change the array in place: <code>push, pop, shift, unshift, splice, sort, reverse, fill, copyWithin</code>. <b>Non-mutating</b> ones return something new: <code>map, filter, reduce, slice, concat, flat, flatMap</code>, and the newer copy versions <code>toSorted, toReversed, toSpliced, with</code>.</p>
+```run
+const nums = [3, 1, 10, 2];
+console.log(nums.toSorted(), nums);              // default sort compares STRINGS
+console.log(nums.toSorted((a, b) => a - b));
+const removed = nums.splice(1, 2, 99);           // mutates: removes 2 items at index 1
+console.log(removed, nums);
+console.log([1, [2, [3, [4]]]].flat(2), [1, 2].flatMap(x => [x, x * 10]));
+```
+<h4>The workhorses</h4>
+<ul><li><b>map</b>: transform each item. <b>filter</b>: keep items that pass. <b>find / findIndex / findLast</b>: first match. <b>some / every</b>: any/all pass (they stop early).</li>
+<li><b>reduce</b>: fold into one value. Always pass an initial value, or an empty array throws.</li>
+<li><b>includes</b> finds NaN; <b>indexOf</b> doesn’t (it uses ===).</li>
+<li><code>forEach</code> can’t be stopped with break and ignores returned promises; use <code>for...of</code> when you need either.</li>
+<li><code>Array.from({ length: 3 }, (_, i) =&gt; i * 2)</code> builds arrays; <code>Object.groupBy(items, fn)</code> groups them.</li></ul>
+```run
+const orders = [{ city: "Pune", total: 300 }, { city: "Delhi", total: 500 }, { city: "Pune", total: 200 }];
+const byCity = orders.reduce((acc, o) => { acc[o.city] = (acc[o.city] ?? 0) + o.total; return acc; }, {});
+console.log(byCity);
+console.log(orders.some(o => o.total > 400), orders.every(o => o.total > 100));
+console.log([NaN].includes(NaN), [NaN].indexOf(NaN));
+console.log(Array.from({ length: 4 }, (_, i) => i * i));
+```
+```quiz
+const arr = [1, 2, 3];
+arr[10] = 11;
+console.log(arr.length, arr.filter(() => true).length);
+@@
+- 4 4
+* 11 4
+- 11 11
+- 10 4
+why: Setting index 10 makes length 11, leaving holes at 3–9. Array methods like filter skip holes, so only 4 real items remain.
+```
+```quiz
+console.log([1, 2, 3].map((x) => { x * 2; }));
+@@
+- [ 2, 4, 6 ]
+* [ undefined, undefined, undefined ]
+- [ 1, 2, 3 ]
+- []
+why: With braces, an arrow function needs an explicit return. Each callback returns undefined.
+```
+```qa
+Q: How do you remove duplicates from an array?
+A: [...new Set(arr)] for primitives. For objects, dedupe by a key: [...new Map(arr.map(o => [o.id, o])).values()].
+Q: What does sort() do without a comparator?
+A: It converts items to strings and sorts by UTF-16 order, so [10, 9, 1] becomes [1, 10, 9]. Pass (a, b) => a - b for numbers. sort mutates; use toSorted for a copy. Sorting is stable since ES2019.
+Q: How do you chunk an array?
+A: Loop with step size n and push arr.slice(i, i + n).
+```
+```pit
+Sorting numbers without a comparator.
+Using forEach with async callbacks and expecting it to wait.
+Mutating arrays held in React state (push, sort, splice) instead of creating new ones.
+```
+
+### collections | Data types | Iterables, Map, Set, WeakMap and WeakSet | /iterable, /map-set, /weakmap-weakset
+> Use Map and Set for real dictionaries and unique collections. Iterables are what for...of and spread understand.
+<p>An <b>iterable</b> is any object with a <code>[Symbol.iterator]()</code> method returning an iterator (an object with <code>next()</code> → <code>{ value, done }</code>). Arrays, strings, Maps, Sets, arguments and NodeLists are iterable; plain objects aren’t. for...of, spread, destructuring, Array.from and Promise.all all work with any iterable.</p>
+<p><b>Map vs object</b>: Map keys can be any type (objects too), it keeps insertion order, has <code>size</code>, is iterable, has no inherited keys like "toString", and is faster for frequent adds and deletes. <b>Set</b> stores unique values (using SameValueZero, so NaN works).</p>
+```run
+const visits = new Map();
+const user = { id: 1 };
+visits.set(user, 3).set("guest", 1);
+console.log(visits.get(user), visits.size, [...visits.keys()].length);
+const tags = new Set(["js", "ts", "js"]);
+console.log(tags.size, tags.has("ts"), [...tags]);
+const range = {
+  from: 1, to: 4,
+  *[Symbol.iterator]() { for (let i = this.from; i <= this.to; i++) yield i; },
+};
+console.log([...range], Math.max(...range));
+```
+<p><b>WeakMap / WeakSet</b> only take object keys and don’t keep them alive (see the memory chapter). Newer Set methods (<code>union, intersection, difference</code>) exist in modern engines.</p>
+```quiz
+const m = new Map();
+m.set("1", "string").set(1, "number");
+const o = {};
+o["1"] = "string"; o[1] = "number";
+console.log(m.size, Object.keys(o).length);
+@@
+* 2 1
+- 1 1
+- 2 2
+- 1 2
+why: Map keeps "1" and 1 as different keys. Object keys are converted to strings, so o[1] overwrites o["1"].
+```
+```qa
+Q: When would you use a Map instead of an object?
+A: Non-string keys, frequent additions and deletions, needing size or guaranteed iteration order, or keys that come from users (no risk of clashing with "__proto__" or inherited properties).
+Q: How do you make your own class iterable?
+A: Implement [Symbol.iterator]() returning an iterator; a generator method (*[Symbol.iterator]() { ... yield ... }) is the shortest way.
+```
+```pit
+Using objects as dictionaries for user-provided keys (prototype pollution, "__proto__" keys).
+Expecting JSON.stringify(map) to include the entries (it gives {}); convert with Object.fromEntries.
+```
+
+### destructuring | Data types | Destructuring, rest and spread | /destructuring-assignment, /rest-parameters-spread
+> Destructuring unpacks values; rest collects the remainder; spread expands an iterable or object.
+```run
+const user = { name: "Asha", city: "Pune", meta: { plan: "pro" } };
+const { name, age = 25, meta: { plan }, ...others } = user;
+console.log(name, age, plan, others);
+const [first, , third = "none", ...tail] = [1, 2, undefined, 4, 5];
+console.log(first, third, tail);
+let a = 1, b = 2;
+[a, b] = [b, a];                            // swap without a temp variable
+console.log(a, b);
+function sum(...nums) { return nums.reduce((s, n) => s + n, 0); }
+console.log(sum(...[1, 2, 3], 4));
+const defaults = { theme: "light", size: "m" };
+console.log({ ...defaults, theme: "dark" });   // later keys win
+```
+<ul><li>Defaults apply only when the value is <code>undefined</code>.</li>
+<li>Destructuring <code>null</code> or <code>undefined</code> throws a TypeError; guard with a default: <code>function f({ a } = {})</code>.</li>
+<li>Rest parameters are a real array, unlike the old <code>arguments</code> object (array-like, not available in arrows).</li>
+<li>Object spread copies own enumerable properties only, shallowly, and runs getters.</li></ul>
+```quiz
+const { a = 10, b = 20 } = { a: null, b: undefined };
+console.log(a, b);
+@@
+- 10 20
+* null 20
+- null undefined
+- 10 undefined
+why: Defaults only kick in for undefined. null is a real value, so a stays null.
+```
+```qa
+Q: What’s the difference between rest and spread?
+A: Same ... syntax, opposite jobs. Rest collects several values into one array/object (in parameters or destructuring). Spread expands one iterable/object into separate values (in calls, array literals and object literals).
+```
+```pit
+Destructuring function parameters without a default object, then calling with no arguments.
+Expecting object spread to deep-merge nested objects.
+```
+
+### json | Data types | JSON: stringify, parse and their edge cases | /json
+> JSON.stringify drops some values and transforms others. Knowing the rules prevents silent data loss.
+<ul><li><code>undefined</code>, functions and symbols are <b>skipped</b> in objects and turned into <code>null</code> in arrays.</li>
+<li><code>NaN</code> and <code>Infinity</code> become <code>null</code>. Dates become ISO strings (via their <code>toJSON</code> method). Maps and Sets become <code>{}</code>.</li>
+<li>BigInt throws. Circular references throw.</li>
+<li>A <code>toJSON()</code> method lets an object decide its own JSON form.</li>
+<li><code>JSON.stringify(value, replacer, space)</code>: the replacer filters or transforms; space pretty-prints. <code>JSON.parse(text, reviver)</code> can revive dates.</li></ul>
+```run
+const data = { a: undefined, f() {}, n: NaN, d: new Date(0), list: [undefined, () => 1], m: new Map([[1, 2]]) };
+console.log(JSON.stringify(data));
+console.log(JSON.stringify({ id: 1, password: "x" }, ["id"]));
+const parsed = JSON.parse('{"at":"2026-01-01T00:00:00.000Z"}', (k, v) => k === "at" ? new Date(v) : v);
+console.log(parsed.at instanceof Date);
+const loop = {}; loop.self = loop;
+try { JSON.stringify(loop); } catch (e) { console.log(e.constructor.name); }
+```
+```quiz
+console.log(JSON.stringify({ x: [NaN, undefined, 1], y: undefined }));
+@@
+- {"x":[NaN,undefined,1],"y":undefined}
+* {"x":[null,null,1]}
+- {"x":[null,1]}
+- {"x":[null,null,1],"y":null}
+why: In arrays, NaN and undefined become null so positions are kept. In objects, keys with undefined values are dropped.
+```
+```qa
+Q: How do you safely log an object with circular references?
+A: Use a replacer that tracks seen objects in a WeakSet and returns "[Circular]", or use structuredClone/inspect utilities (util.inspect in Node) instead of JSON.
+```
+```pit
+Sending Maps, Sets or Dates in JSON and expecting them back unchanged.
+Calling JSON.parse on untrusted input without try/catch.
+```
+
+### recursion | Functions in depth | Recursion and the call stack | /recursion
+> Each call gets its own frame on the call stack. Recursion is natural for trees, but deep recursion can overflow.
+<p>When a function calls another, the current state (variables, where to resume) is pushed as an <b>execution context</b> onto the <b>call stack</b>. Recursion depth is limited (roughly 10,000 frames, varying by engine); exceeding it throws <code>RangeError: Maximum call stack size exceeded</code>. JavaScript engines (except Safari) don’t do tail-call optimisation, so convert very deep recursion to a loop with an explicit stack.</p>
+```run
+const tree = { name: "root", children: [{ name: "a", children: [{ name: "a1", children: [] }] }, { name: "b", children: [] }] };
+const count = node => 1 + node.children.reduce((s, c) => s + count(c), 0);
+console.log(count(tree));
+function countIterative(root) {            // same result, no recursion limit
+  let n = 0; const stack = [root];
+  while (stack.length) { const node = stack.pop(); n++; stack.push(...node.children); }
+  return n;
+}
+console.log(countIterative(tree));
+function depth(n) { try { return depth(n + 1); } catch { return n; } }
+console.log(depth(0) > 1000);
+```
+```qa
+Q: Write a function to flatten a nested array without flat().
+A: Recursively: function flatten(a) { return a.reduce((acc, x) => acc.concat(Array.isArray(x) ? flatten(x) : x), []); }. For very deep nesting, use a loop with a stack.
+Q: What is the call stack?
+A: The stack of currently running functions. The top frame is executing; when it returns, it’s popped and the caller resumes. Async callbacks run later, only when the stack is empty (see the event loop).
+```
+```pit
+Recursing over user-controlled depth (deeply nested JSON) without a limit.
+```
+
+### closures | Functions in depth | Scope and closures | /closure
+> A closure is a function plus the variables it can see from where it was created. It keeps them alive after the outer function returns.
+<p>Every function remembers its <b>lexical environment</b>: the scope it was <i>defined</i> in, not where it’s called. When an inner function is returned or passed elsewhere, it still has access to the outer variables — the live variables, not a snapshot.</p>
+```run
+function makeCounter() {
+  let count = 0;                       // private: only the returned functions can reach it
+  return {
+    inc: () => ++count,
+    get: () => count,
+  };
+}
+const c1 = makeCounter(), c2 = makeCounter();
+c1.inc(); c1.inc(); c2.inc();
+console.log(c1.get(), c2.get());       // each call has its own count
+
+function once(fn) {
+  let done = false, result;
+  return (...args) => done ? result : (done = true, result = fn(...args));
+}
+const init = once(() => { console.log("initialising"); return 42; });
+console.log(init(), init());
+```
+<h4>Where you use closures every day</h4>
+<ul><li>Data privacy and module patterns (before #private fields).</li>
+<li>Function factories: <code>makeMultiplier(3)</code>, <code>once</code>, <code>memoize</code>, <code>debounce</code>.</li>
+<li>Callbacks and event handlers that remember values.</li>
+<li>React hooks: every render creates new closures; a stale closure reads values from an old render.</li></ul>
+```run
+function memoize(fn) {
+  const cache = new Map();
+  return n => cache.has(n) ? cache.get(n) : (cache.set(n, fn(n)), cache.get(n));
+}
+const slowSquare = n => { console.log("computing", n); return n * n; };
+const fast = memoize(slowSquare);
+console.log(fast(9), fast(9));
+```
+```quiz
+let x = "global";
+function outer() {
+  let x = "outer";
+  return function inner() { return x; };
+}
+function caller() {
+  let x = "caller";
+  return outer()();
+}
+console.log(caller());
+@@
+- global
+* outer
+- caller
+- undefined
+why: Scope is lexical: inner sees the variables where it was defined (inside outer), not where it’s called from.
+```
+```quiz
+const fns = [];
+for (var i = 0; i < 3; i++) fns.push(() => i);
+console.log(fns.map(f => f()).join(","));
+@@
+- 0,1,2
+* 3,3,3
+- 2,2,2
+- undefined,undefined,undefined
+why: var creates one i shared by all three closures; by the time they run, i is 3. With let, each iteration gets its own i and you’d get 0,1,2.
+```
+```qa
+Q: What is a closure?
+A: A function together with references to the variables in the scope where it was created. It lets the function use those variables later, even after that scope has finished running.
+Q: Can closures cause memory leaks?
+A: Yes, if a long-lived closure (a listener, timer or cache) references big objects it no longer needs. Remove listeners, clear timers, and avoid capturing large objects unnecessarily.
+Q: Write a function that adds: add(1)(2)(3)() === 6.
+A: function add(a) { return b => b === undefined ? a : add(a + b); } — each call returns a closure holding the running total.
+```
+```pit
+Stale closures in React effects and intervals.
+Creating closures in hot loops when a shared function would do.
+```
+
+### timers | Functions in depth | setTimeout, setInterval and debounce/throttle | /settimeout-setinterval, /call-apply-decorators
+> Timers schedule callbacks; they never interrupt running code. Debounce and throttle are the two most-asked timer questions.
+<ul><li><code>setTimeout(fn, ms)</code> runs fn <b>at least</b> ms later, once the call stack is empty and earlier tasks are done. A delay of 0 still waits for the current script and all microtasks.</li>
+<li>Nested timers in browsers are clamped to at least 4 ms after 5 levels; background tabs are throttled to ~1 s or more.</li>
+<li><code>setInterval</code> doesn’t wait for slow callbacks; a recursive <code>setTimeout</code> guarantees a gap between runs.</li>
+<li>Always keep the id and clear timers (<code>clearTimeout</code>/<code>clearInterval</code>) when the work is no longer needed.</li></ul>
+<h4>Debounce vs throttle</h4>
+<p><b>Debounce</b> waits until calls stop for N ms, then runs once (search-as-you-type, resize end, autosave). <b>Throttle</b> runs at most once every N ms during a stream of calls (scroll position, mouse move, rate-limited API calls).</p>
+```run
+function debounce(fn, ms) {
+  let t;
+  return function (...args) {
+    clearTimeout(t);
+    t = setTimeout(() => fn.apply(this, args), ms);   // keep this and arguments
+  };
+}
+function throttle(fn, ms) {
+  let last = 0;
+  return function (...args) {
+    const now = Date.now();
+    if (now - last >= ms) { last = now; fn.apply(this, args); }
+  };
+}
+const search = debounce(q => console.log("search:", q), 50);
+search("p"); search("pu"); search("pun"); search("pune");   // only the last runs
+const log = throttle(n => console.log("throttled:", n), 1000);
+for (let i = 1; i <= 5; i++) log(i);                       // only the first runs
+```
+```quiz
+console.log("A");
+setTimeout(() => console.log("B"), 0);
+for (let i = 0; i < 1e6; i++) {}
+console.log("C");
+@@
+- A B C
+* A, C, B
+- A, B, C
+- B, A, C
+why: The timer callback can only run after the current script finishes, however long the loop takes and even with a 0 ms delay.
+```
+```qa
+Q: Implement debounce with a leading-edge option.
+A: Track a timer. On each call, if leading is set and no timer is pending, call fn immediately. Then clear and restart the timer; when it fires, call fn (if trailing is set and there were calls since the leading call) and reset. Preserve this and arguments with apply.
+Q: Why is setTimeout(fn, 0) not instant?
+A: It queues a macrotask. It runs only after the current synchronous code and all queued microtasks (promise callbacks) have finished, and browsers may clamp the delay.
+```
+```pit
+Forgetting to clear timers on component unmount.
+Using setInterval for polling a slow API (calls pile up); use recursive setTimeout.
+Losing this and arguments inside debounced methods.
+```
+
+### call-apply-bind | Functions in depth | call, apply, bind and decorators | /call-apply-decorators, /bind, /currying-partials
+> Decorators wrap a function to add behaviour (caching, logging, timing). call/apply forward this and arguments correctly.
+<p>A <b>decorator</b> (in plain JS) is a higher-order function that takes a function and returns a wrapper: memoize, debounce, retry, log. To make it work for methods too, forward both <code>this</code> and arguments with <code>fn.apply(this, args)</code> or <code>fn.call(this, ...args)</code>.</p>
+<ul><li><b>call(ctx, a, b)</b>: call now with arguments listed.</li>
+<li><b>apply(ctx, [a, b])</b>: call now with an array of arguments.</li>
+<li><b>bind(ctx, a)</b>: return a new function with this and leading arguments fixed (<b>partial application</b>).</li></ul>
+<p><b>Currying</b> turns <code>f(a, b, c)</code> into <code>f(a)(b)(c)</code>, letting you create specialised functions step by step.</p>
+```run
+function curry(fn) {
+  return function curried(...args) {
+    return args.length >= fn.length
+      ? fn.apply(this, args)
+      : (...more) => curried.apply(this, [...args, ...more]);
+  };
+}
+const price = (tax, discount, amount) => Math.round(amount * (1 + tax) - discount);
+const withGst = curry(price)(0.18);
+console.log(withGst(50)(1000), withGst(0, 1000));
+
+function logged(fn) {
+  return function (...args) {
+    console.log("calling " + fn.name + " with", args);
+    const r = fn.apply(this, args);      // forward this AND arguments
+    console.log(fn.name + " returned", r);
+    return r;
+  };
+}
+const calc = { rate: 2, double(x) { return x * this.rate; } };
+calc.double = logged(calc.double);
+console.log(calc.double(21));
+const max = Math.max.apply(null, [3, 9, 4]);
+const greet = function (greeting, name) { return greeting + ", " + name; };
+console.log(max, greet.call(null, "Hi", "Asha"), greet.bind(null, "Hello")("Bilal"));
+```
+```quiz
+function show() { return this.v; }
+const a = { v: "a" }, b = { v: "b" };
+const bound = show.bind(a);
+console.log(bound.call(b), show.call(b), bound.bind(b)());
+@@
+- b b b
+* a b a
+- a b b
+- b b a
+why: A bound function ignores later call, apply or bind for this. Only the unbound show picks up b.
+```
+```qa
+Q: Implement Function.prototype.bind.
+A: Return a function that calls the original with fn.apply(ctx, [...preset, ...args]). For full marks, handle new: if called with new.target, construct the original with the combined arguments instead of using ctx.
+Q: What is partial application vs currying?
+A: Partial application fixes some arguments now and returns a function for the rest (bind does this). Currying converts a function into a chain of one-argument functions. Curried functions make partial application easy.
+```
+```pit
+Writing decorators with arrow wrappers that drop this for methods.
+Currying functions with default or rest parameters (fn.length doesn’t count them).
+```
+
+### descriptors | Functions in depth | Property descriptors, getters/setters, freeze and seal | /property-descriptors, /property-accessors
+> Every property has hidden flags. They power getters, read-only constants, non-enumerable methods and Object.freeze.
+<p>Each property has a <b>descriptor</b>: data properties have <code>value</code> and <code>writable</code>; accessor properties have <code>get</code>/<code>set</code>; both have <code>enumerable</code> (shows up in loops and keys) and <code>configurable</code> (can be deleted or redefined). Properties created normally have all flags true; <code>Object.defineProperty</code> defaults them to false.</p>
+```run
+"use strict";
+const user = { first: "Asha", last: "Rao" };
+Object.defineProperty(user, "id", { value: 7, enumerable: false });
+Object.defineProperty(user, "full", {
+  get() { return this.first + " " + this.last; },
+  set(v) { [this.first, this.last] = v.split(" "); },
+  enumerable: true,
+});
+user.full = "Bilal Khan";
+console.log(user.first, Object.keys(user));
+try { user.id = 8; } catch (e) { console.log(e.constructor.name, "- id is read-only"); }
+const cfg = Object.freeze({ api: "/v1", retry: { max: 3 } });
+try { cfg.api = "/v2"; } catch (e) { console.log("frozen"); }
+cfg.retry.max = 5;                 // freeze is shallow
+console.log(cfg.api, cfg.retry.max, Object.isFrozen(cfg));
+```
+<ul><li><code>Object.preventExtensions</code>: no new properties. <code>Object.seal</code>: also no deleting (values still writable). <code>Object.freeze</code>: also read-only. All are <b>shallow</b>.</li>
+<li>In sloppy mode, writing to a read-only property fails <b>silently</b>; in strict mode it throws.</li></ul>
+```qa
+Q: How do you make an object deeply immutable?
+A: Recursively Object.freeze it and every nested object (a deepFreeze function), or use immutable data patterns/libraries (Immer). TypeScript’s readonly and as const only help at compile time.
+Q: Why are class methods not shown in for...in?
+A: Class methods are defined on the prototype with enumerable: false.
+```
+```pit
+Assuming Object.freeze is deep.
+Silent failures when writing to frozen objects in non-strict scripts.
+```

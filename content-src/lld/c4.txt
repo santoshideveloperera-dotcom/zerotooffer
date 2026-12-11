@@ -1,0 +1,243 @@
+@@@ di.before.ts
+class SignupService {
+  private mailer = new SmtpMailer("smtp.prod.com");   // hidden, hard-coded dependency
+  private clock = Date;                                // can't fake time in tests
+  signup(email: string) { this.mailer.send(email, "Welcome!"); }
+}
+@@@ di.ts
+interface Mailer { send(to: string, body: string): void; }
+interface Clock { now(): Date; }
+
+// Dependencies come IN through the constructor; the class never calls `new` on them
+class SignupService {
+  constructor(private mailer: Mailer, private clock: Clock) {}
+  signup(email: string) {
+    const hour = this.clock.now().getHours();
+    const greeting = hour < 12 ? "Good morning" : "Hello";
+    this.mailer.send(email, greeting + ", welcome aboard!");
+    return "signed up " + email;
+  }
+}
+
+// Real implementations for production
+class ConsoleMailer implements Mailer {
+  send(to: string, body: string) { console.log("to " + to + ": " + body); }
+}
+
+// Fakes for tests: no network, fixed time
+class FakeMailer implements Mailer {
+  sent: string[] = [];
+  send(to: string, body: string) { this.sent.push(to + "|" + body); }
+}
+const nineAm: Clock = { now: () => new Date(2026, 0, 1, 9, 0) };
+
+// The "composition root": the ONE place that wires everything together
+const prod = new SignupService(new ConsoleMailer(), { now: () => new Date(2026, 0, 1, 15, 0) });
+prod.signup("asha@example.com");
+
+const fake = new FakeMailer();
+new SignupService(fake, nineAm).signup("test@example.com");
+console.log("test saw:", fake.sent[0]);
+// Frameworks automate the wiring: NestJS and Angular (TS), Spring (Java)
+@@@ di.java
+import java.time.*;
+import java.util.*;
+
+interface Mailer { void send(String to, String body); }
+
+// Dependencies come IN through the constructor; the class never calls new on them
+class SignupService {
+  private final Mailer mailer;
+  private final Clock clock;   // java.time.Clock is built to be injected
+  SignupService(Mailer mailer, Clock clock) { this.mailer = mailer; this.clock = clock; }
+
+  String signup(String email) {
+    int hour = LocalDateTime.now(clock).getHour();
+    String greeting = hour < 12 ? "Good morning" : "Hello";
+    mailer.send(email, greeting + ", welcome aboard!");
+    return "signed up " + email;
+  }
+}
+
+// Real implementation for production
+class ConsoleMailer implements Mailer {
+  public void send(String to, String body) { System.out.println("to " + to + ": " + body); }
+}
+
+// Fake for tests: no network
+class FakeMailer implements Mailer {
+  final List<String> sent = new ArrayList<>();
+  public void send(String to, String body) { sent.add(to + "|" + body); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    ZoneId ist = ZoneId.of("Asia/Kolkata");
+    // The "composition root": the ONE place that wires everything together
+    Clock afternoon = Clock.fixed(LocalDateTime.of(2026, 1, 1, 15, 0).atZone(ist).toInstant(), ist);
+    new SignupService(new ConsoleMailer(), afternoon).signup("asha@example.com");
+
+    FakeMailer fake = new FakeMailer();
+    Clock nineAm = Clock.fixed(LocalDateTime.of(2026, 1, 1, 9, 0).atZone(ist).toInstant(), ist);
+    new SignupService(fake, nineAm).signup("test@example.com");
+    System.out.println("test saw: " + fake.sent.get(0));
+    // Spring does this wiring for you: @Service classes with constructor injection
+  }
+}
+@@@ repository.before.ts
+// SQL strings scattered through business logic; impossible to test without a database
+async function upgrade(userId: string) {
+  const rows = await db.query("SELECT * FROM users WHERE id = $1", [userId]);
+  if (rows[0].orders > 10) await db.query("UPDATE users SET tier='gold' WHERE id=$1", [userId]);
+}
+@@@ repository.ts
+type User = { id: string; name: string; orders: number; tier: "basic" | "gold" };
+
+// The repository: a collection-like interface for one kind of entity
+interface UserRepository {
+  findById(id: string): User | undefined;
+  findByTier(tier: User["tier"]): User[];
+  save(user: User): void;
+}
+
+// One implementation per storage technology; business code never sees which
+class InMemoryUserRepository implements UserRepository {
+  private rows = new Map<string, User>();
+  findById(id: string) { return this.rows.get(id); }
+  findByTier(tier: User["tier"]) { return [...this.rows.values()].filter(u => u.tier === tier); }
+  save(user: User) { this.rows.set(user.id, { ...user }); }
+}
+// class PostgresUserRepository implements UserRepository { ...SQL lives only here... }
+
+// Business logic talks in domain terms, not SQL
+class LoyaltyService {
+  constructor(private users: UserRepository) {}
+  upgrade(id: string) {
+    const u = this.users.findById(id);
+    if (!u) throw new Error("No user " + id);
+    if (u.orders > 10 && u.tier !== "gold") this.users.save({ ...u, tier: "gold" });
+    return this.users.findById(id)!.tier;
+  }
+}
+
+const repo = new InMemoryUserRepository();
+repo.save({ id: "u1", name: "Asha", orders: 12, tier: "basic" });
+repo.save({ id: "u2", name: "Bilal", orders: 3, tier: "basic" });
+const loyalty = new LoyaltyService(repo);
+console.log("u1 ->", loyalty.upgrade("u1"));
+console.log("u2 ->", loyalty.upgrade("u2"));
+console.log("gold members:", repo.findByTier("gold").map(u => u.name));
+@@@ repository.java
+import java.util.*;
+
+record User(String id, String name, int orders, String tier) {
+  User withTier(String t) { return new User(id, name, orders, t); }
+}
+
+// The repository: a collection-like interface for one kind of entity
+interface UserRepository {
+  Optional<User> findById(String id);
+  List<User> findByTier(String tier);
+  void save(User user);
+}
+
+// One implementation per storage technology; business code never sees which
+class InMemoryUserRepository implements UserRepository {
+  private final Map<String, User> rows = new LinkedHashMap<>();
+  public Optional<User> findById(String id) { return Optional.ofNullable(rows.get(id)); }
+  public List<User> findByTier(String tier) { return rows.values().stream().filter(u -> u.tier().equals(tier)).toList(); }
+  public void save(User user) { rows.put(user.id(), user); }
+}
+// Spring Data generates JPA repositories from an interface like this one
+
+// Business logic talks in domain terms, not SQL
+class LoyaltyService {
+  private final UserRepository users;
+  LoyaltyService(UserRepository users) { this.users = users; }
+  String upgrade(String id) {
+    User u = users.findById(id).orElseThrow(() -> new NoSuchElementException("No user " + id));
+    if (u.orders() > 10 && !u.tier().equals("gold")) users.save(u.withTier("gold"));
+    return users.findById(id).get().tier();
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+    UserRepository repo = new InMemoryUserRepository();
+    repo.save(new User("u1", "Asha", 12, "basic"));
+    repo.save(new User("u2", "Bilal", 3, "basic"));
+    LoyaltyService loyalty = new LoyaltyService(repo);
+    System.out.println("u1 -> " + loyalty.upgrade("u1"));
+    System.out.println("u2 -> " + loyalty.upgrade("u2"));
+    System.out.println("gold members: " + repo.findByTier("gold").stream().map(User::name).toList());
+  }
+}
+@@@ null-object.before.ts
+// null checks everywhere, and one forgotten check crashes in production
+const coupon = findCoupon(code);
+const discount = coupon ? coupon.apply(total) : 0;
+if (coupon) log("used " + coupon.code);
+@@@ null-object.ts
+interface Coupon {
+  code: string;
+  apply(total: number): number;   // returns the discount
+}
+
+class PercentCoupon implements Coupon {
+  constructor(readonly code: string, private pct: number) {}
+  apply(total: number) { return Math.round(total * this.pct / 100); }
+}
+
+// The null object: a real Coupon that safely does nothing
+class NoCoupon implements Coupon {
+  readonly code = "NONE";
+  apply() { return 0; }
+}
+const NO_COUPON = new NoCoupon();   // one shared instance is enough
+
+const coupons = new Map<string, Coupon>([["DIWALI20", new PercentCoupon("DIWALI20", 20)]]);
+// The lookup never returns null or undefined
+function findCoupon(code: string): Coupon { return coupons.get(code) ?? NO_COUPON; }
+
+// Callers need no null checks at all
+function checkout(total: number, code: string) {
+  const coupon = findCoupon(code);
+  return "total " + (total - coupon.apply(total)) + " (coupon " + coupon.code + ")";
+}
+
+console.log(checkout(1000, "DIWALI20"));
+console.log(checkout(1000, "TYPO"));
+@@@ null-object.java
+import java.util.*;
+
+interface Coupon {
+  String code();
+  int apply(int total);   // returns the discount
+}
+
+record PercentCoupon(String code, int pct) implements Coupon {
+  public int apply(int total) { return Math.round(total * pct / 100f); }
+}
+
+// The null object: a real Coupon that safely does nothing
+enum NoCoupon implements Coupon {
+  INSTANCE;   // one shared instance is enough
+  public String code() { return "NONE"; }
+  public int apply(int total) { return 0; }
+}
+
+class Main {
+  static final Map<String, Coupon> coupons = Map.of("DIWALI20", new PercentCoupon("DIWALI20", 20));
+  // The lookup never returns null
+  static Coupon findCoupon(String code) { return coupons.getOrDefault(code, NoCoupon.INSTANCE); }
+
+  // Callers need no null checks at all
+  static String checkout(int total, String code) {
+    Coupon c = findCoupon(code);
+    return "total " + (total - c.apply(total)) + " (coupon " + c.code() + ")";
+  }
+  public static void main(String[] args) {
+    System.out.println(checkout(1000, "DIWALI20"));
+    System.out.println(checkout(1000, "TYPO"));
+  }
+}

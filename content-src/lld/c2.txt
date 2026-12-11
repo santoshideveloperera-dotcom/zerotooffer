@@ -1,0 +1,533 @@
+@@@ adapter.before.ts
+// The old gateway speaks a different language, so checkout code fills up with conversions
+const res = legacyGateway.makePaymentXml("<amt>" + paise / 100 + "</amt><cur>INR</cur>");
+if (res.indexOf("<ok/>") === -1) { /* ... */ }
+@@@ adapter.ts
+// What our app expects from ANY payment provider
+interface PaymentProcessor {
+  pay(amountInPaise: number): { ok: boolean; ref: string };
+}
+
+// An old third-party SDK with a different interface we can't change
+class LegacyGateway {
+  makePaymentXml(xml: string): string {
+    return "<resp><ok/><txn>LG-" + xml.length + "</txn></resp>";
+  }
+}
+
+// The adapter translates our interface into theirs
+class LegacyGatewayAdapter implements PaymentProcessor {
+  constructor(private legacy: LegacyGateway) {}
+
+  pay(amountInPaise: number) {
+    const xml = "<amt>" + (amountInPaise / 100).toFixed(2) + "</amt><cur>INR</cur>";
+    const resp = this.legacy.makePaymentXml(xml);           // call the old API
+    const ref = resp.match(/<txn>(.*)<\/txn>/)?.[1] ?? "";  // convert the answer back
+    return { ok: resp.includes("<ok/>"), ref };
+  }
+}
+
+// Checkout only knows PaymentProcessor; it never sees XML
+function checkout(p: PaymentProcessor, paise: number) {
+  const r = p.pay(paise);
+  return r.ok ? "Paid, ref " + r.ref : "Failed";
+}
+
+console.log(checkout(new LegacyGatewayAdapter(new LegacyGateway()), 49900));
+@@@ adapter.java
+import java.util.regex.*;
+
+record PaymentResult(boolean ok, String ref) {}
+
+// What our app expects from ANY payment provider
+interface PaymentProcessor { PaymentResult pay(long amountInPaise); }
+
+// An old third-party SDK with a different interface we can't change
+class LegacyGateway {
+  String makePaymentXml(String xml) { return "<resp><ok/><txn>LG-" + xml.length() + "</txn></resp>"; }
+}
+
+// The adapter translates our interface into theirs
+class LegacyGatewayAdapter implements PaymentProcessor {
+  private final LegacyGateway legacy;
+  LegacyGatewayAdapter(LegacyGateway legacy) { this.legacy = legacy; }
+
+  public PaymentResult pay(long amountInPaise) {
+    String xml = String.format("<amt>%.2f</amt><cur>INR</cur>", amountInPaise / 100.0);
+    String resp = legacy.makePaymentXml(xml);                     // call the old API
+    Matcher m = Pattern.compile("<txn>(.*)</txn>").matcher(resp);  // convert the answer back
+    return new PaymentResult(resp.contains("<ok/>"), m.find() ? m.group(1) : "");
+  }
+}
+
+class Main {
+  // Checkout only knows PaymentProcessor; it never sees XML
+  static String checkout(PaymentProcessor p, long paise) {
+    PaymentResult r = p.pay(paise);
+    return r.ok() ? "Paid, ref " + r.ref() : "Failed";
+  }
+  public static void main(String[] args) {
+    System.out.println(checkout(new LegacyGatewayAdapter(new LegacyGateway()), 49900));
+  }
+}
+@@@ bridge.before.ts
+// One subclass per combination: 2 remotes x 3 devices = 6 classes, and it multiplies
+class BasicTvRemote {} class BasicRadioRemote {} class BasicSpeakerRemote {}
+class SmartTvRemote {} class SmartRadioRemote {} class SmartSpeakerRemote {}
+@@@ bridge.ts
+// Implementation side: the devices
+interface Device {
+  name: string;
+  volume: number;
+  setVolume(v: number): void;
+}
+class Tv implements Device {
+  name = "TV"; volume = 10;
+  setVolume(v: number) { this.volume = Math.max(0, Math.min(100, v)); }
+}
+class Radio implements Device {
+  name = "Radio"; volume = 30;
+  setVolume(v: number) { this.volume = Math.max(0, Math.min(100, v)); }
+}
+
+// Abstraction side: the remotes. They HOLD a device (the bridge) instead of extending it.
+class Remote {
+  constructor(protected device: Device) {}
+  volumeUp() { this.device.setVolume(this.device.volume + 10); return this.status(); }
+  status() { return this.device.name + " volume " + this.device.volume; }
+}
+class SmartRemote extends Remote {
+  mute() { this.device.setVolume(0); return this.status(); }
+}
+
+// Any remote works with any device: 2 + 2 classes instead of 2 x 2
+console.log(new Remote(new Tv()).volumeUp());
+console.log(new SmartRemote(new Radio()).mute());
+console.log(new SmartRemote(new Tv()).volumeUp());
+@@@ bridge.java
+// Implementation side: the devices
+interface Device {
+  String name();
+  int volume();
+  void setVolume(int v);
+}
+class Tv implements Device {
+  private int volume = 10;
+  public String name() { return "TV"; }
+  public int volume() { return volume; }
+  public void setVolume(int v) { volume = Math.max(0, Math.min(100, v)); }
+}
+class Radio implements Device {
+  private int volume = 30;
+  public String name() { return "Radio"; }
+  public int volume() { return volume; }
+  public void setVolume(int v) { volume = Math.max(0, Math.min(100, v)); }
+}
+
+// Abstraction side: the remotes. They HOLD a device (the bridge) instead of extending it.
+class Remote {
+  protected final Device device;
+  Remote(Device device) { this.device = device; }
+  String volumeUp() { device.setVolume(device.volume() + 10); return status(); }
+  String status() { return device.name() + " volume " + device.volume(); }
+}
+class SmartRemote extends Remote {
+  SmartRemote(Device d) { super(d); }
+  String mute() { device.setVolume(0); return status(); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // Any remote works with any device: 2 + 2 classes instead of 2 x 2
+    System.out.println(new Remote(new Tv()).volumeUp());
+    System.out.println(new SmartRemote(new Radio()).mute());
+    System.out.println(new SmartRemote(new Tv()).volumeUp());
+  }
+}
+@@@ composite.before.ts
+// Callers must keep asking "is this a file or a folder?"
+function size(node: any): number {
+  if (node.type === "file") return node.bytes;
+  let total = 0;
+  for (const child of node.children) total += size(child); // and again in every other function
+  return total;
+}
+@@@ composite.ts
+// One interface for both a single item and a group of items
+interface FsNode {
+  name: string;
+  size(): number;
+  print(indent?: string): string;
+}
+
+// Leaf
+class FileNode implements FsNode {
+  constructor(readonly name: string, private bytes: number) {}
+  size() { return this.bytes; }
+  print(indent = "") { return indent + this.name + " (" + this.bytes + ")"; }
+}
+
+// Composite: holds children of the SAME interface, so it can nest forever
+class Folder implements FsNode {
+  private children: FsNode[] = [];
+  constructor(readonly name: string) {}
+  add(...nodes: FsNode[]) { this.children.push(...nodes); return this; }
+  size(): number { return this.children.reduce((s, c) => s + c.size(), 0); }
+  print(indent = ""): string {
+    return [indent + this.name + "/ (" + this.size() + ")",
+      ...this.children.map(c => c.print(indent + "  "))].join("\n");
+  }
+}
+
+const root = new Folder("project").add(
+  new FileNode("README.md", 120),
+  new Folder("src").add(new FileNode("app.ts", 900), new FileNode("util.ts", 300)),
+);
+console.log(root.print());
+console.log("Total:", root.size()); // client treats the whole tree like one node
+@@@ composite.java
+import java.util.*;
+
+// One interface for both a single item and a group of items
+interface FsNode {
+  String name();
+  long size();
+  String print(String indent);
+}
+
+// Leaf
+record FileNode(String name, long bytes) implements FsNode {
+  public long size() { return bytes; }
+  public String print(String indent) { return indent + name + " (" + bytes + ")"; }
+}
+
+// Composite: holds children of the SAME interface, so it can nest forever
+class Folder implements FsNode {
+  private final String name;
+  private final List<FsNode> children = new ArrayList<>();
+  Folder(String name) { this.name = name; }
+  Folder add(FsNode... nodes) { children.addAll(List.of(nodes)); return this; }
+  public String name() { return name; }
+  public long size() { return children.stream().mapToLong(FsNode::size).sum(); }
+  public String print(String indent) {
+    StringBuilder sb = new StringBuilder(indent + name + "/ (" + size() + ")");
+    for (FsNode c : children) sb.append("\n").append(c.print(indent + "  "));
+    return sb.toString();
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+    Folder root = new Folder("project").add(
+        new FileNode("README.md", 120),
+        new Folder("src").add(new FileNode("app.ts", 900), new FileNode("util.ts", 300)));
+    System.out.println(root.print(""));
+    System.out.println("Total: " + root.size()); // client treats the whole tree like one node
+  }
+}
+@@@ decorator.before.ts
+// A subclass for every combination explodes quickly
+class Coffee {} class CoffeeWithMilk {} class CoffeeWithSugar {}
+class CoffeeWithMilkAndSugar {} class CoffeeWithMilkSugarAndCream {} // ...
+@@@ decorator.ts
+interface Beverage {
+  cost(): number;
+  describe(): string;
+}
+
+// The plain object
+class Coffee implements Beverage {
+  cost() { return 100; }
+  describe() { return "Coffee"; }
+}
+
+// A decorator IS a Beverage and also WRAPS a Beverage
+abstract class AddOn implements Beverage {
+  constructor(protected inner: Beverage) {}
+  abstract cost(): number;
+  abstract describe(): string;
+}
+
+class Milk extends AddOn {
+  cost() { return this.inner.cost() + 20; }          // add to the wrapped result
+  describe() { return this.inner.describe() + " + milk"; }
+}
+class Caramel extends AddOn {
+  cost() { return this.inner.cost() + 35; }
+  describe() { return this.inner.describe() + " + caramel"; }
+}
+
+// Stack behaviours at runtime, in any order and any number of times
+let order: Beverage = new Coffee();
+order = new Milk(order);
+order = new Caramel(order);
+order = new Milk(order);
+console.log(order.describe(), "=", order.cost()); // Coffee + milk + caramel + milk = 175
+@@@ decorator.java
+interface Beverage {
+  int cost();
+  String describe();
+}
+
+// The plain object
+class Coffee implements Beverage {
+  public int cost() { return 100; }
+  public String describe() { return "Coffee"; }
+}
+
+// A decorator IS a Beverage and also WRAPS a Beverage
+abstract class AddOn implements Beverage {
+  protected final Beverage inner;
+  AddOn(Beverage inner) { this.inner = inner; }
+}
+
+class Milk extends AddOn {
+  Milk(Beverage b) { super(b); }
+  public int cost() { return inner.cost() + 20; }          // add to the wrapped result
+  public String describe() { return inner.describe() + " + milk"; }
+}
+class Caramel extends AddOn {
+  Caramel(Beverage b) { super(b); }
+  public int cost() { return inner.cost() + 35; }
+  public String describe() { return inner.describe() + " + caramel"; }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // Stack behaviours at runtime, in any order and any number of times
+    Beverage order = new Milk(new Caramel(new Milk(new Coffee())));
+    System.out.println(order.describe() + " = " + order.cost()); // Coffee + milk + caramel + milk = 175
+    // Same idea in the JDK: new BufferedReader(new InputStreamReader(System.in))
+  }
+}
+@@@ facade.before.ts
+// Every caller must know the right order of five subsystems
+inventory.reserve(item); const id = payments.charge(card, amt);
+if (!id) inventory.release(item); else { shipping.book(addr); email.send(user, "Order placed"); }
+@@@ facade.ts
+// Complex subsystems, each with its own API
+class Inventory {
+  reserve(sku: string) { return sku !== "OUT"; }
+  release(sku: string) { console.log("released " + sku); }
+}
+class Payments {
+  charge(amount: number) { return amount < 100000 ? "PAY-" + amount : null; }
+}
+class Shipping {
+  book(address: string) { return "SHIP-" + address.length; }
+}
+class Mailer {
+  send(msg: string) { console.log("mail: " + msg); }
+}
+
+// The facade: one simple method that runs the right steps in the right order
+class OrderFacade {
+  private inv = new Inventory();
+  private pay = new Payments();
+  private ship = new Shipping();
+  private mail = new Mailer();
+
+  placeOrder(sku: string, amount: number, address: string): string {
+    if (!this.inv.reserve(sku)) return "Out of stock";
+    const payment = this.pay.charge(amount);
+    if (!payment) { this.inv.release(sku); return "Payment failed"; }
+    const shipment = this.ship.book(address);
+    this.mail.send("Order " + payment + " ships as " + shipment);
+    return "OK " + payment;
+  }
+}
+
+// Callers (controllers, CLI, tests) only see one method
+const shop = new OrderFacade();
+console.log(shop.placeOrder("BOOK-1", 499, "Pune 411001"));
+console.log(shop.placeOrder("TV-9", 250000, "Delhi"));
+@@@ facade.java
+// Complex subsystems, each with its own API
+class Inventory {
+  boolean reserve(String sku) { return !sku.equals("OUT"); }
+  void release(String sku) { System.out.println("released " + sku); }
+}
+class Payments {
+  String charge(int amount) { return amount < 100000 ? "PAY-" + amount : null; }
+}
+class Shipping {
+  String book(String address) { return "SHIP-" + address.length(); }
+}
+class Mailer {
+  void send(String msg) { System.out.println("mail: " + msg); }
+}
+
+// The facade: one simple method that runs the right steps in the right order
+class OrderFacade {
+  private final Inventory inv = new Inventory();
+  private final Payments pay = new Payments();
+  private final Shipping ship = new Shipping();
+  private final Mailer mail = new Mailer();
+
+  String placeOrder(String sku, int amount, String address) {
+    if (!inv.reserve(sku)) return "Out of stock";
+    String payment = pay.charge(amount);
+    if (payment == null) { inv.release(sku); return "Payment failed"; }
+    String shipment = ship.book(address);
+    mail.send("Order " + payment + " ships as " + shipment);
+    return "OK " + payment;
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+    // Callers (controllers, CLI, tests) only see one method
+    OrderFacade shop = new OrderFacade();
+    System.out.println(shop.placeOrder("BOOK-1", 499, "Pune 411001"));
+    System.out.println(shop.placeOrder("TV-9", 250000, "Delhi"));
+  }
+}
+@@@ flyweight.before.ts
+// 100,000 map pins, each carrying its own copy of the same icon and colours
+const pins = coords.map(([lat, lng]) => ({ lat, lng, icon: loadSvg("cafe.svg"), color: "#c33", size: 24 }));
+@@@ flyweight.ts
+// Intrinsic state: heavy, identical, shared by many pins
+class PinStyle {
+  constructor(readonly kind: string, readonly icon: string, readonly color: string) {}
+  draw(lat: number, lng: number) { return this.kind + "@" + lat.toFixed(2) + "," + lng.toFixed(2); }
+}
+
+// The flyweight factory hands out ONE shared instance per kind
+class PinStyleFactory {
+  private static cache = new Map<string, PinStyle>();
+  static get(kind: string): PinStyle {
+    let s = this.cache.get(kind);
+    if (!s) {
+      s = new PinStyle(kind, "<svg>" + kind + " icon</svg>", kind === "cafe" ? "#c33" : "#36c");
+      this.cache.set(kind, s);
+    }
+    return s;
+  }
+  static count() { return this.cache.size; }
+}
+
+// Extrinsic state: small and unique per pin
+class Pin {
+  constructor(private lat: number, private lng: number, private style: PinStyle) {}
+  draw() { return this.style.draw(this.lat, this.lng); }
+}
+
+const pins: Pin[] = [];
+for (let i = 0; i < 100000; i++) {
+  pins.push(new Pin(18.5 + i * 1e-5, 73.8, PinStyleFactory.get(i % 2 ? "cafe" : "atm")));
+}
+console.log(pins.length + " pins share " + PinStyleFactory.count() + " styles");
+console.log(pins[1].draw());
+@@@ flyweight.java
+import java.util.*;
+
+// Intrinsic state: heavy, identical, shared by many pins
+record PinStyle(String kind, String icon, String color) {
+  String draw(double lat, double lng) { return String.format("%s@%.2f,%.2f", kind, lat, lng); }
+}
+
+// The flyweight factory hands out ONE shared instance per kind
+class PinStyleFactory {
+  private static final Map<String, PinStyle> cache = new HashMap<>();
+  static PinStyle get(String kind) {
+    return cache.computeIfAbsent(kind,
+        k -> new PinStyle(k, "<svg>" + k + " icon</svg>", k.equals("cafe") ? "#c33" : "#36c"));
+  }
+  static int count() { return cache.size(); }
+}
+
+// Extrinsic state: small and unique per pin
+record Pin(double lat, double lng, PinStyle style) {
+  String draw() { return style.draw(lat, lng); }
+}
+
+class Main {
+  public static void main(String[] args) {
+    List<Pin> pins = new ArrayList<>();
+    for (int i = 0; i < 100000; i++)
+      pins.add(new Pin(18.5 + i * 1e-5, 73.8, PinStyleFactory.get(i % 2 == 1 ? "cafe" : "atm")));
+    System.out.println(pins.size() + " pins share " + PinStyleFactory.count() + " styles");
+    System.out.println(pins.get(1).draw());
+    // The JDK does this too: Integer.valueOf(-128..127) returns cached objects
+  }
+}
+@@@ proxy.before.ts
+// Every caller would have to add its own caching, access checks and logging
+const w1 = await weatherApi.get("Pune"); // 800 ms, costs money per call
+const w2 = await weatherApi.get("Pune"); // same answer, paid for again
+@@@ proxy.ts
+interface WeatherService {
+  forecast(city: string): string;
+}
+
+// The real subject: slow and costly
+class RemoteWeatherService implements WeatherService {
+  calls = 0;
+  forecast(city: string) {
+    this.calls++;                       // imagine an 800 ms paid API call here
+    return city + ": 31°C, clear";
+  }
+}
+
+// The proxy: same interface, controls access to the real object
+class CachingWeatherProxy implements WeatherService {
+  private cache = new Map<string, { value: string; at: number }>();
+  constructor(private real: WeatherService, private ttlMs: number, private now = () => Date.now()) {}
+
+  forecast(city: string) {
+    if (!city.trim()) throw new Error("City required");     // protection
+    const hit = this.cache.get(city);
+    if (hit && this.now() - hit.at < this.ttlMs) return hit.value + " (cached)";
+    const value = this.real.forecast(city);                  // only now touch the real one
+    this.cache.set(city, { value, at: this.now() });
+    return value;
+  }
+}
+
+const real = new RemoteWeatherService();
+const weather: WeatherService = new CachingWeatherProxy(real, 10 * 60 * 1000);
+console.log(weather.forecast("Pune"));
+console.log(weather.forecast("Pune"));
+console.log("Real API calls:", real.calls); // 1
+@@@ proxy.java
+import java.util.*;
+
+interface WeatherService { String forecast(String city); }
+
+// The real subject: slow and costly
+class RemoteWeatherService implements WeatherService {
+  int calls = 0;
+  public String forecast(String city) {
+    calls++;                              // imagine an 800 ms paid API call here
+    return city + ": 31°C, clear";
+  }
+}
+
+// The proxy: same interface, controls access to the real object
+class CachingWeatherProxy implements WeatherService {
+  private record Entry(String value, long at) {}
+  private final Map<String, Entry> cache = new HashMap<>();
+  private final WeatherService real;
+  private final long ttlMs;
+  CachingWeatherProxy(WeatherService real, long ttlMs) { this.real = real; this.ttlMs = ttlMs; }
+
+  public String forecast(String city) {
+    if (city.isBlank()) throw new IllegalArgumentException("City required");  // protection
+    Entry hit = cache.get(city);
+    long now = System.currentTimeMillis();
+    if (hit != null && now - hit.at() < ttlMs) return hit.value() + " (cached)";
+    String value = real.forecast(city);                  // only now touch the real one
+    cache.put(city, new Entry(value, now));
+    return value;
+  }
+}
+
+class Main {
+  public static void main(String[] args) {
+    RemoteWeatherService real = new RemoteWeatherService();
+    WeatherService weather = new CachingWeatherProxy(real, 10 * 60 * 1000);
+    System.out.println(weather.forecast("Pune"));
+    System.out.println(weather.forecast("Pune"));
+    System.out.println("Real API calls: " + real.calls); // 1
+  }
+}

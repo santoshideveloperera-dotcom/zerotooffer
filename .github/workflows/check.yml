@@ -1,0 +1,20 @@
+name: Check problems
+on:
+  push:
+    paths: ['content-src/problems/**', 'scripts/**', 'src/**']
+  pull_request:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Verify every problem and rebuild
+        run: |
+          python3 scripts/build-problems.py
+          python3 scripts/build-judge.py
+      - name: Built files must match what is committed
+        run: git diff --exit-code public/content/probs-content.js public/js/judge.js
