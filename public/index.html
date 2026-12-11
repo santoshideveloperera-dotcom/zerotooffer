@@ -50,6 +50,7 @@ html{scroll-padding-top:72px;scroll-behavior:smooth}
 <script src="js/cloud.js"></script>
 <script src="js/discuss.js"></script>
 <script src="js/dsa-viz.js"></script>
+<script src="content/explain.js"></script>
 <script src="content/think1.js"></script>
 <script src="content/think2.js"></script>
 <script src="content/think3.js"></script>
@@ -74,6 +75,7 @@ html{scroll-padding-top:72px;scroll-behavior:smooth}
 .ddp a b{font-size:15px}.ddp a span{font-size:13px;line-height:1.45;color:var(--mut)}
 .ddp a:hover,.ddp a:focus-visible{background:var(--bg);outline-offset:-2px}.ddp a.on b{color:var(--acc)}
 .sbtn{min-height:42px;display:inline-flex;align-items:center;gap:8px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--mut);font-size:14px;font-weight:600;margin-left:6px}
+.texpl{margin:14px 0 8px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.texpl p{margin:0 0 10px;line-height:1.65}.texpl p:last-child{margin:0}.texpl b{color:var(--ink);font-weight:700}
 .lsel{min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:600 14px var(--ui);padding:0 6px;margin-left:6px;max-width:10em;cursor:pointer}
 .mtop .lsel{margin-left:0}footer .lsel{min-height:34px}
 [dir=rtl] pre,[dir=rtl] code,[dir=rtl] kbd,[dir=rtl] textarea,[dir=rtl] .vzcode,[dir=rtl] #code{direction:ltr;unicode-bidi:isolate;text-align:left}
@@ -2125,7 +2127,7 @@ let cur=0;
 $('pidx').innerHTML=G.map((g,gi)=>`<div class="mod">${g}</div>`+PT.map((p,i)=>p.g===gi?`<button data-i="${i}"><span>${i+1}</span>${p.t}</button>`:'').join('')).join('');
 $('psel').innerHTML=PT.map((p,i)=>`<option value="${i}">${i+1}. ${p.t}</option>`).join('');
 function show(i,scroll,noHash){cur=(i+PT.length)%PT.length;const p=PT[cur];
- let h=`<div class="meta">Pattern ${cur+1} of ${PT.length} · ${G[p.g]}</div><h3>${p.t}</h3>
+ let h=`<div class="meta">Pattern ${cur+1} of ${PT.length} · ${G[p.g]}</div><h3>${p.t}</h3>${window.ZXP?ZXP('p',p.id):''}
  <div class="mem">${bulb}<div><b>Remember it as</b>${p.mem}</div></div>
  <p class="spot"><b>Spot it when:</b> ${p.spot}</p>`;
  if(p.steps)h+=`<p style="margin:0 0 6px;font-weight:800">Answer these five questions before you code:</p><ol style="margin:0 0 14px">${p.steps.map(s=>`<li>${s}</li>`).join('')}</ol>`;
@@ -3570,7 +3572,7 @@ function tList(){const q=$('tq').value.trim().toLowerCase();
   return `<h4>${c}</h4>`+ts.map(t=>`<button data-t="${t.id}" class="${t.id===curT?'on':''}">${t.t}${t.nw?' <em class="tnew">New</em>':''}<small>${t.sum}</small></button>`).join('')}).join('')||'<p class="meta" style="padding:8px">No topics match.</p>'}
 function tShow(id,scroll,noHash){const i=TP.findIndex(t=>t.id===id);if(i<0)return;const t=TP[i];curT=id;
  $('tdoc').innerHTML=`<button class="btn tback" id="tback">← All topics</button><div class="meta">${t.cat} · topic ${i+1} of ${TP.length}${t.nw?' · <em class="tnew">New</em>':''}</div><h3>${t.t}</h3><p class="tsum">${t.sum}</p>
- <h4>What it is</h4><p class="tdef">${t.def}</p><h4>Real-world example</h4><p class="tex">${t.ex}</p>
+ <h4>What it is</h4><p class="tdef">${t.def}</p>${window.ZXP?ZXP('t',t.id):''}<h4>Real-world example</h4><p class="tex">${t.ex}</p>
  ${t.body}
  ${t.pit&&t.pit.length?`<h4>Common mistakes</h4><div class="tpit"><ul>${t.pit.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:''}
  <h4>Say it in an interview</h4><p class="tsay">${t.say}</p>
@@ -3882,7 +3884,7 @@ function play(){if(timer){stopPlay();return}if(step>=cur.steps.length-1)step=-1;
 function show(id,scroll,noHash){const i=LIST.findIndex(p=>p.id===id);if(i<0)return;stopPlay();cur=LIST[i];step=-1;const p=cur,c=LC[p.id];
  const mc=(p.mc||[]).filter(m=>MCMAP[m]);
  $('ldoc').innerHTML=`<button class="btn tback" id="lback">← All patterns</button>
- <div class="meta">${CATL[p.cat]} · ${i+1} of ${LIST.length}${p.star?' · <em class="lstar">★ Asked often</em>':''}</div><h3>${p.t}</h3><p class="tsum">${p.one}</p>
+ <div class="meta">${CATL[p.cat]} · ${i+1} of ${LIST.length}${p.star?' · <em class="lstar">★ Asked often</em>':''}</div><h3>${p.t}</h3><p class="tsum">${p.one}</p>${window.ZXP?ZXP('d',p.id):''}
  <div class="lprob"><div class="lbad"><b>The problem without it</b>${p.problem}<pre>${esc(c.before.trim())}</pre></div><div class="lana"><b>Remember it like this</b>${p.analogy}<p style="margin:10px 0 0"><b style="display:inline;text-transform:none;letter-spacing:0;color:var(--ink)">Why it helps:</b> ${p.why}</p></div></div>
  <div class="dpanel"><div class="dwrap" id="dwrap">${diagram(p)}</div>
  <div class="dctl"><p class="dcap" id="dcap"></p><button class="btn" id="dprev">◀ Back</button><button class="btn pri" id="dplay" aria-pressed="false">▶ Play</button><button class="btn" id="dnext">Next ▶</button><div class="dsteps" id="dsteps">${p.steps.map((_,j)=>`<button data-ds="${j}" aria-label="Step ${j+1}">${j+1}</button>`).join('')}</div></div>${leg()}</div>
@@ -3967,7 +3969,7 @@ function codeBlock(kind,code,out,i){
 function show(id,scroll,noHash){const i=CH.findIndex(c=>c.id===id);if(i<0)return;cur=CH[i];const c=cur;
  let k=0;const parts=c.parts.map(p=>p[0]==='html'?p[1]:codeBlock(p[0],p[1],p[2],k++)).join('');
  $('jdoc').innerHTML=`<button class="btn tback" id="jback">← All chapters</button>
- <div class="meta">${c.g} · chapter ${i+1} of ${CH.length}</div><h3>${c.t}</h3><p class="tsum">${c.one}</p>
+ <div class="meta">${c.g} · chapter ${i+1} of ${CH.length}</div><h3>${c.t}</h3><p class="tsum">${c.one}</p>${window.ZXP?ZXP('j',c.id):''}
  <div class="jbody">${parts}</div>
  ${c.quiz.length?`<h4>Predict the output</h4><div class="qz">${c.quiz.map((q,j)=>`<div class="qcard" data-jq="${j}"><b>Q${j+1}. What does this print?</b><pre>${esc(q[0])}</pre><div class="opts">${q[1].map((o,m)=>`<button data-o="${m}">${esc(o)}</button>`).join('')}</div><div class="why"></div></div>`).join('')}</div>`:''}
  ${c.qa.length?`<h4>Interview questions</h4><div class="jqa">${c.qa.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`:''}

@@ -19,6 +19,7 @@
     "build:static": "node scripts/build-static.mjs",
     "i18n:extract": "python3 scripts/i18n-extract.py",
     "i18n:translate": "node scripts/i18n-translate.mjs",
-    "i18n:build": "node scripts/i18n-build.mjs"
+    "i18n:build": "node scripts/i18n-build.mjs",
+    "build:explain": "node scripts/build-explain.mjs"
   }
 }
