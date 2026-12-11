@@ -1,0 +1,10 @@
+{
+  "name": "Zero to Offer",
+  "short_name": "Zero to Offer",
+  "description": "Animated DSA, LLD and system design lessons, judged coding problems and AI mock interviews.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#edf0f4",
+  "theme_color": "#2b50c8",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

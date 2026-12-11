@@ -14,46 +14,43 @@ Live version: https://claude.ai/artifact/GWz1t1ToBAEeHCpo2Nuz8H
 
 ## Run it
 
+Needs **Node.js 22.12+**. There are no npm packages to install.
+
 ```bash
-npm start            # serves public/ at http://localhost:3000
+cp .env.example .env   # fill in what you need; everything is optional for local use
+npm start              # website + API at http://localhost:3000
+npm test               # end-to-end server tests
 ```
 
-Or just open `public/index.html` in a browser. There’s no build step for the site itself: it’s plain HTML, CSS and JavaScript.
+Without an Anthropic key the AI features stay off. Without an email key, password-reset emails are printed in the terminal.
 
 ## Project layout
 
 ```
-public/                  The website. Deploy this folder as-is.
+public/                  The website (served by the server, or by any static host)
   index.html             Layout, styles, lessons, LLD/HLD views and the router
   js/                    Behaviour
+    cloud.js             Accounts, progress sync, AI and voice helpers (talks to /api)
+    account.js           Sign-in dialog, account menu, account settings, admin page
     ux.js                Menus, search (/), level picker, “My path”
     dsa-viz.js           Step-by-step animation player
     dsa-think-ui.js      Pattern pages, “Think first” panel, pattern drill
     judge.js             Coding judge (built from src/judge.js)
-    mock.js              AI mock interviews
-    me.js                Progress page and weekly plan
-    cloud.js             Sync, AI and storage helpers
-    discuss.js           Discussion threads
-    fe.js                Frontend system design reader
-  content/               Data the pages render
-    think1-4.js          The 25 pattern lessons
-    probs-content.js     263 problems with tests (built)
-    lld-content.js       LLD patterns and verified code (built)
-    js-content.js        JavaScript handbook (built)
-    hld-content.js       System design concepts, guide, 210 designs
-    fe-content.js        Frontend system design
-content-src/             Sources you edit, then build
-  problems/              p1-p8.txt problem files + harness.js (test runner)
-  lld/                   LLD examples (TS + Java) and metadata
-  js-handbook/           JavaScript handbook chapters
+    mock.js, me.js       AI mock interviews; progress page and weekly plan
+    discuss.js, fe.js    Discussions; frontend system design reader
+  content/               Lessons, problems, LLD, HLD and handbook data
+  privacy.html, terms.html, og.png, favicon.svg, site.webmanifest
+server/                  Node.js backend, no dependencies (see docs/ARCHITECTURE.md)
+content-src/             Sources you edit, then build (problems, LLD examples, JS handbook)
 src/judge.js             Judge source
 scripts/                 Build and verification scripts
-docs/                    Architecture and content-format notes
+docs/                    Architecture, deployment, content format, roadmap
+Dockerfile, .env.example
 ```
 
 ## Build content
 
-Needs Python 3 and Node.js 18+.
+Needs Python 3 and Node.js 22+.
 
 | Command | What it does |
 |---|---|
@@ -62,18 +59,12 @@ Needs Python 3 and Node.js 18+.
 | `npm run build:lld` | Compiles and runs every LLD example in TypeScript, JavaScript and Java (needs `tsc` and a JDK) |
 | `npm run build:js-handbook` | Runs every handbook example in Node and a real browser (needs Playwright for Python) |
 
-Pushes that touch problems are checked automatically by `.github/workflows/check.yml`.
-
-## Features that need claude.ai
-
-The site was first published as a claude.ai artifact, which provides `window.claude` capabilities. When the site runs anywhere else, these features switch off quietly and everything else keeps working:
-
-- AI mock interviews and AI reviews (`sample`)
-- Progress sync across devices and discussions (`db`, `user`)
-- Voice input and read-aloud in mock interviews (`dictation`, `tts`)
-
-To self-host them, replace the helpers in `public/js/cloud.js` and `public/js/discuss.js` with your own backend. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Every push runs the server tests and the problem checks (`.github/workflows/check.yml`).
 
 ## Deploy
 
-`public/` is a static site. For GitHub Pages, go to **Settings → Pages → Source: GitHub Actions**; `.github/workflows/pages.yml` then deploys on every push to `main`. Any static host (Netlify, Vercel, Cloudflare Pages) works the same way: point it at `public/`.
+See **[docs/DEPLOY.md](docs/DEPLOY.md)**: Railway, Fly.io or your own VPS, with the domain, email, AI key, backups and a launch checklist. What to build next (Razorpay payments, Google sign-in, SEO per page, more judge languages) is in **[docs/ROADMAP.md](docs/ROADMAP.md)**.
+
+## Accounts and AI
+
+With an account, users get AI mock interviews and reviews (daily limits per user), progress saved across devices, and discussions. Without one, everything else works and progress stays in the browser. The same frontend also still runs as a claude.ai artifact, where the platform provides those features instead.

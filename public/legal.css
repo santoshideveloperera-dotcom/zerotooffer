@@ -1,0 +1,10 @@
+@import url("https://fonts.googleapis.com/css2?family=Recursive:wght@400;700;800&display=swap");
+:root { color-scheme: light dark; --bg: light-dark(#edf0f4, #0e141c); --card: light-dark(#fbfcfd, #161e29); --ink: light-dark(#14213d, #e6ecf3); --mut: light-dark(#56657a, #97a6b8); --acc: light-dark(#2b50c8, #8faeff); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.65 "Recursive", system-ui, sans-serif; }
+main { max-width: 68ch; margin: 0 auto; padding: 40px 20px 80px; }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; margin: 16px 0 4px; }
+h2 { font-size: 21px; margin: 32px 0 8px; }
+a { color: var(--acc); }
+.meta { color: var(--mut); margin: 0 0 24px; }
+code { background: var(--card); padding: 1px 6px; border-radius: 6px; }
+li { margin: 4px 0; }

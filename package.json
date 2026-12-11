@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "description": "Interview-prep site: animated DSA lessons and patterns, 263 judged coding problems, LLD, system design playground, AI mock interviews.",
+  "engines": { "node": ">=22.12" },
   "scripts": {
-    "start": "npx --yes serve public",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch-path=server server/index.js",
+    "test": "node --test \"server/test/**/*.test.js\"",
     "verify:problems": "python3 scripts/verify-problems.py",
     "build:problems": "python3 scripts/build-problems.py",
     "build:judge": "python3 scripts/build-judge.py",

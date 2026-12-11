@@ -24,7 +24,7 @@
       <label class="mkchk"><input type="checkbox" id="mkspeak"> Read the interviewer’s questions aloud</label>
       <button class="btn pri" id="mkstart">Start interview</button>
       <p class="meta" id="mkavail">The interviewer is Claude, playing a strict but fair interviewer. Your answers are sent to it to reply and to score you.</p></div>`;
-    ZTO.aiAvailable().then(ok => { if (!ok) { $('mkavail').textContent = 'AI mock interviews need this page opened on claude.ai while signed in. Meanwhile, use Score your mock under Tools with a friend.'; $('mkstart').disabled = true; } });
+    ZTO.aiAvailable().then(ok => { if (!ok) { $('mkavail').textContent = ZTO.aiHint() + ' Meanwhile, use Score your mock under Tools with a friend.'; $('mkstart').disabled = true; } });
     ZTO.cap('tts').then(t => { tts = t; if (!t) { const l = $('mkspeak'); if (l) l.closest('label').hidden = true; } });
     renderHist();
   }

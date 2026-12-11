@@ -3,9 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zero to Offer</title>
+<title>Zero to Offer: DSA, LLD and system design interview prep</title>
+<meta name="description" content="Watch algorithms think, step by step. Animated DSA patterns, 263 coding problems checked by real tests, low-level and system design, and AI mock interviews that score you. Free while in early access.">
+<link rel="canonical" href="%APP_URL%/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zero to Offer">
+<meta property="og:title" content="Zero to Offer: watch the algorithm think, then think like it in your interview">
+<meta property="og:description" content="Animated DSA patterns, 263 judged coding problems, LLD, system design and AI mock interviews. Free while in early access.">
+<meta property="og:url" content="%APP_URL%/">
+<meta property="og:image" content="%APP_URL%/og.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2b50c8">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/site.webmanifest">
 <meta name="claude:search" content="An interview-prep course site for software engineers: animated DSA, LLD and system design lessons, 263 coding problems judged by real tests in the browser, AI mock interviews with scorecards, and progress that syncs across devices. Each of 25 DSA patterns is animated step by step with a real-world version, what to think first, and a five-ways checklist. Also SOLID and 23 design patterns, a JavaScript handbook, frontend system design, and an HLD playground with 210 designs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
 <style>
 /* VOICE: calm, confident tutor — a premium course you trust with your career.
@@ -240,7 +254,7 @@ body.noscroll{overflow:hidden}
 </div></section>
 <section class="band" id="inside"><div class="wrap">
   <h2>What’s here</h2>
-  <p class="lead">Everything is free while the site is in early access. Your progress is saved in this browser, and syncs across devices when you’re signed in to claude.ai.</p>
+  <p class="lead">Everything is free while the site is in early access. Your progress is saved in this browser. Create a free account to keep it safe and use it on any device.</p>
   <div class="wh">
     <div><h3>Learn</h3><ul>
       <li><a href="#learn">Animated lessons</a><span>57</span></li>
@@ -267,6 +281,8 @@ body.noscroll{overflow:hidden}
   <div class="trk" id="trk"></div>
 </div></section>
 <section class="band" id="path"><div class="wrap" id="pathRoot"></div></section>
+<section class="band" id="account"><div class="wrap apage" id="accountRoot"></div></section>
+<section class="band" id="admin"><div class="wrap" id="adminRoot"></div></section>
 
 
 
@@ -982,7 +998,7 @@ pre.code{margin:10px 0 0;padding:10px 0 14px;overflow-x:auto;font:13.5px/1.7 var
       <li>System design playground with 210 designs to draw and simulate</li>
       <li>LLD patterns, machine coding rounds and frontend system design</li>
       <li>AI mock interviews, plan reviews and code reviews</li></ul></div>
-    <div><h3>What needs a sign-in</h3><p>Learning needs no account. Your progress is kept in this browser.</p><p>The AI features, syncing progress across devices and posting in discussions work when you open the site on claude.ai while signed in.</p>
+    <div><h3>What needs an account</h3><p>Learning needs no account. Your progress is kept in this browser.</p><p>A free account unlocks the AI features (mock interviews and reviews), keeps your progress on every device, and lets you post in discussions.</p>
       <p class="meta">Paid plans may come later. If they do, they’ll be announced here first, and nothing you’ve already done will be locked.</p></div>
   </div>
 </div></section>
@@ -1012,7 +1028,7 @@ pre.code{margin:10px 0 0;padding:10px 0 14px;overflow-x:auto;font:13.5px/1.7 var
     <details><summary>Which order should I take the lessons in?</summary><p>DSA patterns first, then Trees and Graphs, then Dynamic Programming. Start LLD once you're comfortable with classes and interfaces, and HLD once you've built and deployed one real backend. The senior full-stack module can run alongside everything else.</p></details>
     <details><summary>Do I need to know Java?</summary><p>No. Every code panel switches between JavaScript, TypeScript and Java, and the highlighted line matches in each language.</p></details>
     <details><summary>Can I use the latency numbers for real capacity planning?</summary><p>No. They're rounded teaching examples to help you reason about orders of magnitude. Measure your own system before planning capacity.</p></details>
-    <details><summary>Is my progress saved?</summary><p>Yes. It’s kept in this browser, and when you’re signed in to claude.ai it also syncs across your devices.</p></details>
+    <details><summary>Is my progress saved?</summary><p>Yes. It’s kept in this browser, and when you sign in it’s also saved to your account, so you can carry on from any device.</p></details>
     <details><summary>Is it really free?</summary><p>Yes, everything is open during early access. There’s no payment step anywhere on the site.</p></details>
     <details><summary>Which language can I code in?</summary><p>Lessons show JavaScript, TypeScript and Java side by side. The coding problems are checked in JavaScript, because they run in your browser.</p></details>
   </div>
@@ -1026,7 +1042,7 @@ footer a{color:var(--mut)}footer button{background:none;border:0;color:var(--mut
 <footer class="band" style="padding-block:28px"><div class="wrap">
   <strong style="color:var(--ink)">Zero to Offer</strong>
   <span>Support: support@zerotooffer.app</span>
-  <a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#outline">Outline</a>
+  <a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#outline">Outline</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
   <button id="reset">Reset lesson progress</button>
 </div></footer>
 
@@ -3411,7 +3427,7 @@ Pieces (rule-based verdict letter: R needed, K good fit, O over-engineered, U to
 Arrows: ${arrows}
 Simulation: ${sim}`};
 (function(){const go=$('aiGo');if(!go||!window.ZTO)return;
- ZTO.aiAvailable().then(ok=>{if(!ok){$('aiNote').textContent='AI design review needs this page opened on claude.ai while signed in. The rule-based verdicts and the live simulation above still work.';go.disabled=true}});
+ ZTO.aiAvailable().then(ok=>{if(!ok){$('aiNote').textContent=ZTO.aiHint()+' The rule-based verdicts and the live simulation above still work.';go.disabled=true}});
  go.onclick=async()=>{const out=$('aiOut');const b=B();if(b.nodes.length<2){out.innerHTML='<p class="cbad">Add a few pieces and arrows first.</p>';return}
   go.disabled=true;out.innerHTML='<p class="meta">Reviewing your design…</p>';
   const prompt=`You are a senior system design interviewer at a top product company. Review the candidate's design for the stated scale. Be specific and honest; reference the actual pieces and numbers. If the design is incomplete, say what's missing.
@@ -4008,10 +4024,11 @@ list();show(CH[0].id,false,true);$('jgrid').classList.remove('detail');fromHash(
 <script src="content/fe-content.js"></script>
 <script src="js/fe.js"></script>
 <script src="js/ux.js"></script>
+<script src="js/account.js"></script>
 <script>if(window.ZThinkUI){ZThinkUI.mountRoutine();ZThinkUI.mountDrill();if(window.ZTO_PSHOW&&/^#p-/.test(location.hash||''))ZTO_PSHOW();}</script>
 <script>
 {
-const V={home:['top','start','tracks','inside'],path:['path'],learn:['course','outline'],patterns:['patterns'],'machine-coding':['machine-coding'],prep:['prep'],practice:['practice-nav'],hld:['hld'],lld:['lld'],pricing:['how','pricing','faq']};
+const V={home:['top','start','tracks','inside'],path:['path'],account:['account'],admin:['admin'],learn:['course','outline'],patterns:['patterns'],'machine-coding':['machine-coding'],prep:['prep'],practice:['practice-nav'],hld:['hld'],lld:['lld'],pricing:['how','pricing','faq']};
 const SUBS=['js-deep','fe-sd','js-react','debug-ai','cs','behavioural'];const PSUB=['problems','mock-interview','me','tools'];let curP='problems';const HSUB=['hld-topics','hld-guide','playground'];let curH='hld-topics';const LSUB=['lld-patterns','lld-finder'];let curL='lld-patterns';
 const ALL=[...Object.values(V).flat(),...SUBS,...HSUB,...LSUB,...PSUB];
 const LESSONS=new Set([...document.querySelectorAll('#list .li, #olist a')].map(e=>e.dataset.id||e.getAttribute('href').slice(1)));
@@ -4020,6 +4037,8 @@ function route(){const h=decodeURIComponent(location.hash.slice(1));let view='ho
  if(!h||h==='home'||h==='top')view='home';
  else if(V.home.includes(h)){view='home';anchor=h}
  else if(h==='path')view='path';
+ else if(h==='account')view='account';
+ else if(h==='admin')view='admin';
  else if(h==='learn'||h==='course')view='learn';
  else if(h==='outline'){view='learn';anchor=h}
  else if(LESSONS.has(h))view='learn';
@@ -4048,8 +4067,8 @@ function route(){const h=decodeURIComponent(location.hash.slice(1));let view='ho
  document.getElementById('mnav').classList.remove('open');document.getElementById('menuBtn').setAttribute('aria-expanded','false');
  const changed=view!==curView;curView=view;
  requestAnimationFrame(()=>{if(anchor)document.getElementById(anchor).scrollIntoView();else if(changed||sub||view==='learn')window.scrollTo(0,0)});
- const T={home:'Zero to Offer',path:'Your path',learn:'Learn',patterns:'DSA patterns','machine-coding':'Machine coding',prep:'Interview prep',practice:'Practice',hld:'HLD',lld:'LLD',pricing:'Pricing'};
- document.title=view==='home'?'Zero to Offer':T[view]+' · Zero to Offer'}
+ const T={home:'Zero to Offer: DSA, LLD and system design interview prep',path:'Your path',account:'Account',admin:'Admin',learn:'Learn',patterns:'DSA patterns','machine-coding':'Machine coding',prep:'Interview prep',practice:'Practice',hld:'HLD',lld:'LLD',pricing:'Pricing'};
+ document.title=view==='home'?T.home:T[view]+' · Zero to Offer'}
 addEventListener('hashchange',route);
 document.getElementById('menuBtn').onclick=()=>{const m=document.getElementById('mnav'),o=m.classList.toggle('open');document.getElementById('menuBtn').setAttribute('aria-expanded',o)};
 route();

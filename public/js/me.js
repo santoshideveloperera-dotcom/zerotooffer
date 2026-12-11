@@ -91,7 +91,7 @@
   });
   const d = new Date(); d.setDate(d.getDate() + 42); if ($('mpdate')) $('mpdate').value = day(d);
   ZTO.on(s => {
-    const chip = $('syncChip'), txt = { local: 'Progress is saved in this browser only. Open this page on claude.ai while signed in to sync it across your devices.', syncing: 'Syncing your progress…', synced: 'Your progress is saved to your account and syncs across devices.', error: 'Couldn’t reach your account just now; progress is saved in this browser and will sync later.', pulled: 'Loaded newer progress from your other device.' }[s];
+    const chip = $('syncChip'), txt = { local: ZTO.mode === 'server' ? 'Progress is saved in this browser only. Sign in to keep it in your account and use it on any device.' : ZTO.mode === 'claude' ? 'Progress is saved in this browser only. Open this page on claude.ai while signed in to sync it across your devices.' : 'Progress is saved in this browser only.', syncing: 'Syncing your progress…', synced: 'Your progress is saved to your account and syncs across devices.', error: 'Couldn’t reach your account just now; progress is saved in this browser and will sync later.', pulled: 'Loaded newer progress from your other device.' }[s];
     if (chip && txt) { chip.textContent = txt; chip.className = 'sync ' + s; }
     if (s === 'pulled') { const b = $('syncReload'); if (b) b.hidden = false; render(); }
   });

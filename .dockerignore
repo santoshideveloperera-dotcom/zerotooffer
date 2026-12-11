@@ -1,0 +1,11 @@
+.git
+.github
+.build
+data
+node_modules
+content-src
+scripts
+docs
+.env
+*.md
+server/test

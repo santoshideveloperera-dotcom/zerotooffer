@@ -1,6 +1,54 @@
 # Architecture
 
-Zero to Offer is a static, single-page site. There is no framework and no bundler: `public/index.html` loads plain scripts in order, and a small hash router shows one view at a time.
+Zero to Offer has two halves:
+
+- **The website** (`public/`): a single-page site with no framework and no bundler. `public/index.html` loads plain scripts in order, and a small hash router shows one view at a time.
+- **The server** (`server/`): Node.js 22 with no npm packages. It serves `public/`, and provides the API for accounts, progress sync, discussions, AI and admin. Data lives in SQLite via Node's built-in `node:sqlite`.
+
+## Server
+
+```
+server/
+  index.js            starts the HTTP server
+  app.js              request handling: security headers, API routing, static files, robots/sitemap
+  lib/config.js       settings from environment variables (see .env.example)
+  lib/db.js           SQLite schema, migrations and every query (swap this file to change databases)
+  lib/http.js         router, JSON body parsing, cookies
+  lib/security.js     CSP and other headers, same-site check for writes, rate limits
+  lib/static.js       serves public/ with ETags and gzip; fills in %APP_URL% in HTML
+  lib/auth.js         scrypt password hashing, sessions in an httpOnly cookie
+  lib/ai.js           Anthropic Messages API over fetch, with streaming
+  lib/mail.js         password-reset emails through Resend (printed to the console without a key)
+  routes/auth.js      sign up, sign in, sign out, forgot/reset password, account settings, export, delete
+  routes/data.js      /api/progress, /api/posts, /api/ai, /api/admin/stats, /api/health
+  test/api.test.js    end-to-end tests against a real server, with fake AI and email services
+```
+
+### API
+
+| Method and path | What it does |
+|---|---|
+| `GET /api/me` | The signed-in user, or `null` |
+| `POST /api/auth/signup`, `/login`, `/logout` | Accounts and sessions |
+| `POST /api/auth/forgot`, `/reset` | Password reset by email link (`/#reset-<token>`) |
+| `PATCH /api/me`, `POST /api/me/password`, `DELETE /api/me`, `GET /api/me/export` | Account settings, data export, deletion |
+| `GET /api/progress`, `PUT /api/progress/:key` | Synced `zto-*` progress keys (newest change wins) |
+| `GET /api/posts?thread=`, `POST /api/posts`, `DELETE /api/posts/:id` | Discussions |
+| `GET /api/ai/status`, `POST /api/ai` | AI requests (`stream: true` streams plain text; `json: true` returns parsed JSON) |
+| `GET /api/admin/stats` | Admin dashboard data |
+| `GET /api/health` | Health check for hosts and uptime monitors |
+
+Every write must send the header `x-zto: 1` (the site's `ZTO.request` helper does this). Together with `SameSite=Lax` cookies, this blocks cross-site request forgery.
+
+## How the website finds the server
+
+`public/js/cloud.js` checks where it is running:
+
+- **server mode**: `/api/health` answers, so accounts, sync, AI and discussions use the API;
+- **claude.ai mode**: `window.claude` exists (the original artifact), so the platform provides those features;
+- **local mode**: opened as a file or from a static host; everything that doesn't need a server still works.
+
+The rest of the site only talks to `ZTO` (in `cloud.js`) and `ZDiscuss` (in `discuss.js`), so it doesn't care which mode it's in. `public/js/account.js` adds the sign-in dialog, account menu, account settings and admin pages in server mode.
 
 ## Routing
 
@@ -43,12 +91,12 @@ Everything is kept in `localStorage` under keys that start with `zto-`:
 | `zto-play` | System design boards per problem |
 | `zto-jsh-done` | Finished handbook chapters |
 
-## claude.ai capabilities
+## claude.ai mode
 
-`js/cloud.js` wraps `window.claude.use(...)`:
+When the site runs as a claude.ai artifact, `js/cloud.js` wraps `window.claude.use(...)`:
 
 - `sample`: AI calls (`ZTO.ask`, `ZTO.askJSON`), used by mock interviews and reviews.
 - `db` + `user`: one private document per `zto-*` key under `data/users/<id>/`, synced newest-wins; plus the shared `posts` collection for discussions.
 - `dictation`, `tts`: voice in mock interviews.
 
-Each feature checks for its capability first and hides itself when it isn’t there. To run them on your own server, keep the same function names in `cloud.js` and `discuss.js` and call your API instead.
+Each feature checks for its capability first and hides itself when it isn’t there.
