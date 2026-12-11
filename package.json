@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "description": "Interview-prep site: animated DSA lessons and patterns, 263 judged coding problems, LLD, system design playground, AI mock interviews.",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "node --env-file-if-exists=.env --watch-path=server server/index.js",
@@ -14,6 +16,9 @@
     "build:lld": "python3 scripts/build-lld.py",
     "build:js-handbook": "python3 scripts/build-js-handbook.py",
     "build": "npm run build:problems && npm run build:judge",
-    "build:static": "node scripts/build-static.mjs"
+    "build:static": "node scripts/build-static.mjs",
+    "i18n:extract": "python3 scripts/i18n-extract.py",
+    "i18n:translate": "node scripts/i18n-translate.mjs",
+    "i18n:build": "node scripts/i18n-build.mjs"
   }
 }

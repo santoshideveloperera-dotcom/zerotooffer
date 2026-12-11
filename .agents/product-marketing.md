@@ -1,6 +1,6 @@
 # Product marketing context — Zero to Offer
 
-Document version: 1.0 (2026-12-11)
+Document version: 1.1 (2026-12-11)
 
 Every marketing, sales and product skill in `.claude/skills/` reads this file first. Keep it short and true. Anything marked **(assumption)** has not been checked with real users yet: test it before spending money on it.
 
@@ -17,11 +17,11 @@ Every marketing, sales and product skill in `.claude/skills/` reads this file fi
   - JavaScript in depth (39 chapters) and frontend system design (8 designs)
   - AI mock interviews with scorecards, a personal path by level, progress tracking, search
 - **Price:** free at launch. A paid plan comes only after the free version brings real users (Razorpay is planned; see `docs/ROADMAP.md`).
-- **Languages:** English only today. Hindi and other popular languages are planned.
+- **Languages:** everything except code is translatable. Menus and homepage are ready in Hindi and Spanish; the rest of the text and 13 more languages (Bengali, Telugu, Marathi, Tamil, Portuguese, French, German, Russian, Arabic, Chinese, Japanese, Korean, Indonesian) come from the machine-translation script (see `docs/I18N.md`). Code always stays in English.
 
 ## Market
 
-- **Primary region:** India. Users in the US and elsewhere are welcome; a worldwide subscription may come later.
+- **Region:** worldwide. India is the first and biggest market; Spanish- and Portuguese-speaking Latin America, Southeast Asia (Indonesia), the Middle East and the US are all targets. Each language gets its own ads and landing copy in that language.
 - **Who it's for (assumption):** students and freshers preparing for campus and off-campus placements, and working developers (1–6 years) switching to product companies.
 - **Levels the site already supports:** beginner, interview-ready, senior.
 
@@ -46,5 +46,7 @@ LeetCode, GeeksforGeeks, Striver's A2Z sheet (takeUforward), NeetCode, Interview
 Plain, friendly, specific. Talk like a senior engineer helping a junior one: short sentences, real examples, no hype words ("revolutionary", "ultimate", "crack any interview").
 
 ## Changelog
+
+- 1.1 (2026-12-11): audience is now worldwide, not India only; site translation added.
 
 - 1.0 (2026-12-11): first version, written from the product as built and the founder's stated goals.

@@ -121,7 +121,7 @@ ${P.sol}
     let head;
     if (mode === 'submit' && ok) {
       const first = !st.solved[P.id]; st.solved[P.id] = Date.now();
-      head = `<p class="cgood">Accepted: all ${all} tests passed${first ? ', and this problem is now marked solved' : ''}.</p>`;
+      head = first ? `<p class="cgood">Accepted: all ${all} tests passed, and this problem is now marked solved.</p>` : `<p class="cgood">Accepted: all ${all} tests passed.</p>`;
       if (window.ZTO) ZTO.touch('solve');
     } else if (mode === 'submit') head = `<p class="cbad">${pass} of ${all} tests passed.${hid.some(r => !r.pass) ? ' A hidden test failed: look for edge cases (empty input, duplicates, negatives, large input).' : ''}</p>`;
     else head = ok ? `<p class="cgood">All examples pass. Press Submit to run the hidden tests.</p>` : `<p class="cbad">${pass} of ${all} examples pass.</p>`;
