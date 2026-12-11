@@ -57,6 +57,8 @@ def run(pid, hook, sub, name):
     subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',f'{d}/list.txt','-vf','scale=1080:1920:flags=lanczos,format=yuv420p','-r','30','-c:v','libx264','-preset','veryfast','-crf','20','-movflags','+faststart',out],check=True)
     shutil.copy(f'{d}/003.png' if n>3 else f'{d}/000.png', f'{OUT}/{name}-cover.png')
     print(name, n, 'steps', round(sum(durs),1), 's')
+import json as _j
+if os.environ.get('EXTRA'): REELS+= [tuple(x) for x in _j.load(open(os.environ['EXTRA']))]
 for r in REELS:
     if len(sys.argv)>1 and r[0] not in sys.argv[1:]: continue
     run(*r)
