@@ -856,6 +856,7 @@ pre.code{margin:10px 0 0;padding:10px 0 14px;overflow-x:auto;font:13.5px/1.7 var
         <button class="btn pri" id="pgSug">Show suggestions</button>
         <button class="btn" id="pgRef">Reference design</button>
         <button class="btn" id="pgUndo" disabled>↶ Undo</button>
+        <button class="btn" id="pgTidy">Tidy layout</button>
         <button class="btn" id="pgClear">Clear board</button>
         <button class="btn pri" id="pgNext" style="display:none">Scale up →</button>
       </div>
@@ -3056,7 +3057,7 @@ function render(){const b=B(),W=board.clientWidth,H=board.clientHeight;
   if(!e){e=document.createElement('div');e.className='pnode';e.dataset.id=n.id;e.innerHTML=`${C[n.id].fixed?'':'<button class="nx" aria-label="Remove '+C[n.id].n+'">×</button>'}${icon(n.id)}<span class="nm"></span><span class="v"></span><span class="hnd" title="Drag to another piece to connect" aria-label="Connect">+</span>`;e.querySelector('.nm').textContent=C[n.id].n;board.append(e)}
   e.className='pnode '+v+(sel===n.id?' sel':'')+(pickFrom===n.id?' pick':'');e.querySelector('.v').textContent=LAB[v];
   place(e,n,W,H)}
- drawEdges();$('bhint').style.display=b.nodes.length>1?'none':'';
+ drawEdges();drawLanes();$('bhint').style.display=b.nodes.length>1?'none':'';
  document.querySelectorAll('[data-add]').forEach(x=>x.classList.toggle('placed',b.nodes.some(n=>n.id===x.dataset.add)));
  evaluate();simUpdate()}
 function place(e,n,W,H){e.style.left=Math.min(W-e.offsetWidth-14,Math.max(6,n.x*W-e.offsetWidth/2))+'px';e.style.top=Math.min(H-e.offsetHeight-6,Math.max(30,n.y*H-e.offsetHeight/2))+'px'}
@@ -3402,7 +3403,7 @@ function simUpdate(){const res=simulate();SIM=res;const b=B();
   e.style.setProperty('--gc',GCOL[C[id].g]||'#6b6257');
   const u=res.util[id];if(id==='client'||u===undefined){if(ut)ut.remove();return}
   if(!ut){ut=document.createElement('span');ut.className='ut';ut.innerHTML='<i><s></s></i><b></b>';e.append(ut)}
-  const pct=Math.round(u*100);ut.className='ut '+tone(u,.8,1);ut.querySelector('s').style.width=Math.min(100,Math.max(3,pct))+'%';
+  const pct=Math.round(u*100);ut.className='ut '+tone(u,.8,1);e.classList.toggle('hot',u>1);e.classList.toggle('warm',u>.8&&u<=1);ut.querySelector('s').style.width=Math.min(100,Math.max(3,pct))+'%';
   ut.querySelector('b').textContent=(pct>999?'>999':pct)+'%'+((res.inst[id]||1)>1?' ×'+res.inst[id]:'')});
  flowReset()}
 /* moving request dots */
@@ -3461,7 +3462,21 @@ function say(id,extra){const fb=$('fb');if(!id){fb.className='fb';fb.innerHTML=`
  fb.className='fb '+v;fb.innerHTML=(extra?`<span class="sp" style="flex-basis:100%">${extra}</span>`:'')+`<span class="tag ${v==='O'||v==='W'||v==='U'?'pro':''}">${LAB[v]}</span><span class="sp"><b>${C[id].n}.</b> ${msg}</span>`+`<button class="btn" data-info="${id}">About this</button>`+(C[id].fixed||!onBoard?'':`<button class="btn" data-rm="${id}">Remove component</button>`)+(onBoard?connList(id):'')}
 
 /* actions */
+/* lanes: lay pieces out left to right like an architecture diagram */
+const LANE6={Clients:0,Edge:1,Security:1,Traffic:2,Compute:3,Domain:3,Realtime:3,Operations:3,Async:4,Data:5};
+const laneN=()=>board.clientWidth<=640?3:6, laneOf=id=>{const l=id==='client'?0:(LANE6[C[id]&&C[id].g]??3);return laneN()===3?[0,0,1,1,1,2][l]:l};
+const LANE_NAMES=()=>laneN()===3?['Front door','Servers','Data']:['Users','Edge','Traffic','Compute','Async','Data'];
+function drawLanes(){board.querySelectorAll('.lane,.lanel').forEach(e=>e.remove());const N=laneN(),W=board.clientWidth;
+ LANE_NAMES().forEach((t,i)=>{const d=document.createElement('div');d.className='lane';d.textContent=t;d.style.left=((i+.5)/N*W)+'px';board.prepend(d);
+  if(i){const l=document.createElement('div');l.className='lanel';l.style.left=(i/N*W)+'px';board.prepend(l)}})}
+function laneSpot(id,nodes){const N=laneN(),H=board.clientHeight,col=laneOf(id),x=(col+.5)/N;
+ const ys=[.21,.45,.69,.9];const y=ys.find(y=>!nodes.some(n=>n.id!==id&&laneOf(n.id)===col&&Math.abs(n.y-y)*H<130));
+ return y!==undefined?[x,y]:[x+(Math.random()-.5)*.06,.45+Math.random()*.3]}
+function tidy(){const b=B();snap();const N=laneN(),by={};b.nodes.forEach(n=>(by[laneOf(n.id)]=by[laneOf(n.id)]||[]).push(n));
+ Object.entries(by).forEach(([c,list])=>{list.sort((a,z)=>a.y-z.y);const k=list.length;list.forEach((n,i)=>{n.x=(+c+.5)/N;n.y=k===1?.5:.21+i*(Math.min(.69,(k-1)*.24))/(k-1)})});
+ save();render()}
 function addNode(id,x,y){const b=B();if(b.nodes.some(n=>n.id===id)){sel=id;render();say(id);return}
+ if(x==null){[x,y]=laneSpot(id,b.nodes);snap();b.nodes.push({id,x,y});sel=id;save();render();say(id);return}
  if(x==null){const W=board.clientWidth,H=board.clientHeight,nw=W<=640?90:118,gap=W<=640?24:58,cols=Math.max(2,Math.floor((W-20+gap)/(nw+gap))),rows=Math.max(4,Math.floor((H-40)/136)),slots=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)slots.push([(10+c*(nw+gap)+nw/2)/W,(92+r*136)/H]);const free=slots.find(([sx,sy])=>!b.nodes.some(n=>Math.abs(n.x-sx)*W<nw&&Math.abs(n.y-sy)*H<120))||[.5,.5];[x,y]=free}
  snap();b.nodes.push({id,x,y});sel=id;save();render();say(id)}
 function removeNode(id){snap();const b=B();b.nodes=b.nodes.filter(n=>n.id!==id);b.edges=b.edges.filter(e=>!e.includes(id));sel=null;save();render();say(null,`Removed ${C[id].n}.`)}
@@ -3530,6 +3545,7 @@ function lvTabs(){$('lvls').innerHTML=[0,1,2].map(i=>LVX(i)).map((x,i)=>`<button
  $('suggList').innerHTML=LVX(S.lv).sugg.map(item).join('');$('refbox').innerHTML='<b>One good answer for this level</b><p style="margin:6px 0 0">'+LVX(S.lv).ref+'</p><p class="meta" style="margin:8px 0 0">Other designs can be right too, as long as each piece is justified by the numbers.</p>'}
 $('lvls').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;S.lv=+b.dataset.l;sel=selEdge=pickFrom=null;save();lvTabs();render();say(null,`Level ${S.lv+1}: ${LVX(S.lv).name}. Your design stays the same; only the traffic changed. Check the live numbers and adjust.`)};
 $('pgSug').onclick=()=>{const s=$('sugg').classList.toggle('show');$('pgSug').textContent=s?'Hide suggestions':'Show suggestions'};
+$('pgTidy').onclick=()=>tidy();
 $('pgRef').onclick=()=>{const s=$('refbox').classList.toggle('show');$('pgRef').textContent=s?'Hide reference':'Reference design';if(s)$('refbox').scrollIntoView({block:'nearest'})};
 $('pgUndo').onclick=()=>{const u=UNDO.pop();if(!u)return;S.lv=u.lv;S.board=JSON.parse(u.b);S.done[u.lv]=u.d;sel=selEdge=pickFrom=null;save();lvTabs();render();say(null,'Undone.');$('pgUndo').disabled=!UNDO.length};
 let clearArm=false;$('pgClear').onclick=()=>{if(!clearArm){clearArm=true;$('pgClear').textContent='Tap again to clear';setTimeout(()=>{clearArm=false;$('pgClear').textContent='Clear board'},3000);return}
@@ -3638,6 +3654,49 @@ $('gtoc').onclick=e=>{const b=e.target.closest('[data-g]');if(b)document.getElem
 .ut.warn s{background:#d9a32b}.ut.bad s{background:#c0392b}.ut.bad{border-color:#c0392b;color:#c0392b}
 @media(max-width:640px){.sm{min-width:112px;padding:8px 10px 8px 13px}.sm b{font-size:18px}.ut{top:-23px;font-size:9.5px}.ut i{width:22px}}
 .pgmain>.simw{order:6}
+</style>
+<style id="pg2">
+/* Playground, v2: a dark "live operations" board where traffic glows as it flows */
+.board{--bd:#0e1830;--bd2:#13213f;--nc:#16264a;--nl:#2a3d66;--nt:#e8eefc;--nm:#9db0d6;
+ background:radial-gradient(ellipse at 50% 0%,#1d3366 0%,transparent 60%),radial-gradient(circle at 1px 1px,#ffffff14 1px,transparent 1.6px) 0 0/24px 24px,linear-gradient(180deg,var(--bd2),var(--bd))!important;
+ border:1px solid #0b1428!important;box-shadow:inset 0 1px 0 #ffffff12,0 18px 40px -24px #0a1430aa!important;color:var(--nt)}
+.board .eg{stroke:#6f85b6;stroke-width:2.2;opacity:.85}
+.board .eg.hl{stroke:#8fb2ff;stroke-width:3;opacity:1}.board .eg.sel{stroke:#ffd25e;stroke-width:3.2;opacity:1}
+.board .eg.bad{stroke:#ff6b5e;opacity:1}
+.board .eg.live{stroke:url(#egGrad);opacity:1}
+.board #ah path{fill:#6f85b6}
+.board .ewarn circle{fill:#ff6b5e}.board .ewarn text{fill:#fff}
+.board .edel circle{fill:#ffd25e}.board .edel text{fill:#0e1830}
+.board .tmp{stroke:#8fb2ff}
+.board #bhint{color:var(--nm)!important}
+.fd{stroke:none;filter:drop-shadow(0 0 5px currentColor)}
+.fd.req{fill:#ffd25e;color:#ffd25e}.fd.res{fill:#5fe3a1;color:#5fe3a1}.fd.slow{fill:#ff6b5e;color:#ff6b5e}
+.lg.req{background:#ffd25e}.lg.res{background:#5fe3a1}.lg.slow{background:#ff6b5e}
+.pnode{--gc:#6b6257;width:132px;padding:10px 10px 9px;border-radius:14px;border:1px solid var(--nl)!important;outline:none!important;
+ background:linear-gradient(180deg,#1b2d55,var(--nc))!important;color:var(--nt);transform:none;
+ box-shadow:0 1px 0 #ffffff14 inset,0 10px 24px -10px #000a,0 0 0 1px #0006!important;transition:box-shadow .25s,border-color .25s,left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1);
+ font:700 12.5px/1.25 var(--ui);gap:6px}
+.pnode:active{transform:scale(.98)}
+.pnode .ico{width:38px;height:38px;border-radius:11px;background:var(--gc)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--gc) 28%,transparent),0 6px 14px -6px var(--gc)!important;color:#fff}
+.pnode .nm{color:var(--nt)}
+.pnode .v{font:800 10px/1.3 var(--ui);letter-spacing:.02em;padding:2px 8px;border-radius:99px;background:#ffffff10!important;box-shadow:none!important;color:var(--nm)}
+.pnode.R .v,.pnode.K .v{color:#5fe3a1;background:#5fe3a11c!important}
+.pnode.O .v,.pnode.W .v{color:#ffbf47;background:#ffbf4720!important}.pnode.U .v{color:#ff8a80;background:#ff6b5e22!important}
+.pnode.O,.pnode.W{border-color:#ffbf4799!important}.pnode.U{border-color:#ff6b5eaa!important}
+.pnode.sel{border-color:#8fb2ff!important;box-shadow:0 0 0 3px #8fb2ff55,0 10px 24px -10px #000a!important}
+.pnode.pick{animation:pgpick 1s infinite}@keyframes pgpick{50%{box-shadow:0 0 0 6px #8fb2ff44,0 10px 24px -10px #000a}}
+.pnode.warm{border-color:#ffbf47!important;box-shadow:0 0 0 3px #ffbf4733,0 0 22px -4px #ffbf4788!important}
+.pnode.hot{border-color:#ff6b5e!important;animation:pghot 1.1s ease-in-out infinite}
+@keyframes pghot{0%,100%{box-shadow:0 0 0 3px #ff6b5e44,0 0 18px -4px #ff6b5e88}50%{box-shadow:0 0 0 7px #ff6b5e22,0 0 34px 0 #ff6b5eaa}}
+.pnode[data-id=client]{--gc:#4d6fd1;border-radius:16px}
+.pnode .nx{background:#0e1830!important;color:#c7d3f0!important;border:1px solid var(--nl)!important}
+.pnode .hnd{background:#3a6df0!important;color:#fff!important;border:2px solid #0e1830!important}
+.ut{background:#0e1830!important;border:1px solid var(--nl)!important;color:#c7d3f0;box-shadow:0 4px 10px -4px #000a!important;top:-24px}
+.ut i{background:#ffffff1c!important}.ut s{background:#5fe3a1!important}.ut.warn s{background:#ffbf47!important}.ut.bad s{background:#ff6b5e!important}.ut.bad{color:#ff8a80;border-color:#ff6b5e!important}
+.board .lane{position:absolute;top:10px;font:800 10.5px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:#7f93c0;opacity:.75;transform:translateX(-50%);pointer-events:none;white-space:nowrap}
+.board .lanel{position:absolute;top:30px;bottom:12px;width:1px;background:linear-gradient(#ffffff10,#ffffff00);pointer-events:none}
+@media(max-width:640px){.pnode{width:96px;padding:7px 6px}.pnode .ico{width:32px;height:32px}.board .lane{font-size:9px}}
+@media (prefers-reduced-motion:reduce){.pnode.hot{animation:none}.pnode{transition:none}}
 </style>
 <style>
 .jprog{margin:0 4px 10px;font-size:13px;color:var(--mut);font-weight:700}
