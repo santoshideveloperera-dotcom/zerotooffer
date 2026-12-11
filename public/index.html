@@ -3055,7 +3055,7 @@ function render(){const b=B();if(board.clientWidth&&b.h&&Math.abs(board.clientHe
  board.querySelectorAll('.pnode').forEach(e=>{if(!b.nodes.some(n=>n.id===e.dataset.id))e.remove()});
  for(const n of b.nodes){let e=nodeEl(n.id);const [v]=verd(n.id,S.lv);
   if(!e){e=document.createElement('div');e.className='pnode';e.dataset.id=n.id;e.innerHTML=`${C[n.id].fixed?'':'<button class="nx" aria-label="Remove '+C[n.id].n+'">×</button>'}${icon(n.id)}<span class="nm"></span><span class="v"></span><span class="hnd" title="Drag to another piece to connect" aria-label="Connect">+</span>`;e.querySelector('.nm').textContent=C[n.id].n;board.append(e)}
-  e.className='pnode '+v+(sel===n.id?' sel':'')+(pickFrom===n.id?' pick':'');e.querySelector('.v').textContent=LAB[v];
+  e.className='pnode '+v+(sel===n.id?' sel':'')+(pickFrom===n.id?' pick':'')+(sel&&b.edges.some(x=>(x[0]===sel&&x[1]===n.id)||(x[1]===sel&&x[0]===n.id))?' rel':'');e.querySelector('.v').textContent=LAB[v];
   place(e,n,W,H)}
  drawEdges();drawLanes();$('bhint').style.display=b.nodes.length>1?'none':'';
  document.querySelectorAll('[data-add]').forEach(x=>x.classList.toggle('placed',b.nodes.some(n=>n.id===x.dataset.add)));
@@ -3457,9 +3457,12 @@ function connList(id){const rows=B().edges.map((e,i)=>[e,i]).filter(([e])=>e.inc
  if(!rows.length)return `<div class="conns"><p class="ch">Connections</p><p class="meta" style="margin:0">No arrows yet. Drag the <b>+</b> on this piece to another piece to connect it.</p></div>`;
  return `<div class="conns"><p class="ch">Connections (${rows.length}). Remove any single arrow here.</p>`+rows.map(([[a,c],i])=>{const[ok,m]=edgeCheck(a,c);
   return `<div class="crow ${ok?'':'bad'}"><span class="cd">${a===id?'Out →':'← In'}</span><span class="cn"><b>${C[a].n} → ${C[c].n}</b>${ok?'':`<small>${m}</small>`}</span><button class="btn cx" data-del="${i}">Remove arrow</button></div>`}).join('')+'</div>'}
-function say(id,extra){const fb=$('fb');if(!id){fb.className='fb';fb.innerHTML=`<span class="sp">${extra}</span>`;return}
+function connTo(id){const b=B(),N=b.nodes.filter(n=>n.id!==id&&n.id!=='client'&&!b.edges.some(e=>e[0]===id&&e[1]===n.id)).sort((a,z)=>laneOf(a.id)-laneOf(z.id)||a.y-z.y);
+ if(!N.length)return '';const name=id==='client'?'Users':C[id].n;
+ return `<div class="cto"><p class="ch">Send requests from <b>${name}</b> to…</p><div class="ctl">`+N.map(n=>`<button class="cchip" data-to="${n.id}">${icon(n.id)}<span>${C[n.id].n}</span></button>`).join('')+'</div></div>'}
+function say(id,extra,open){const fb=$('fb');if(!id){fb.className='fb';board.classList.remove('focus');fb.innerHTML=`<span class="sp">${extra}</span>`;return}
  const[v,msg]=verd(id,S.lv);const onBoard=B().nodes.some(n=>n.id===id);
- fb.className='fb '+v;fb.innerHTML=(extra?`<span class="sp" style="flex-basis:100%">${extra}</span>`:'')+`<span class="tag ${v==='O'||v==='W'||v==='U'?'pro':''}">${LAB[v]}</span><span class="sp"><b>${C[id].n}.</b> ${msg}</span>`+`<button class="btn" data-info="${id}">About this</button>`+(C[id].fixed||!onBoard?'':`<button class="btn" data-rm="${id}">Remove component</button>`)+(onBoard?connList(id):'')}
+ fb.className='fb '+v;fb.innerHTML=(extra?`<span class="sp" style="flex-basis:100%">${extra}</span>`:'')+`<span class="tag ${v==='O'||v==='W'||v==='U'?'pro':''}">${LAB[v]}</span><span class="sp"><b>${C[id].n}.</b> ${msg}</span>`+`<button class="btn" data-info="${id}">About this</button>`+(C[id].fixed||!onBoard?'':`<button class="btn" data-rm="${id}">Remove component</button>`)+(onBoard?connTo(id)+connList(id):'')+'<button class="fbx" data-close aria-label="Close">×</button>';fb.classList.toggle('sheet',!!open||(fb.dataset.keep===id));fb.dataset.keep=open?id:(fb.dataset.keep===id?id:'');board.classList.toggle('focus',!!sel)}
 
 /* actions */
 /* lanes: lay pieces out left to right like an architecture diagram */
@@ -3503,7 +3506,9 @@ function removeNode(id){snap();const b=B();b.nodes=b.nodes.filter(n=>n.id!==id);
 function addEdge(a,c){const b=B();if(a===c)return;if(b.edges.some(e=>e[0]===a&&e[1]===c))return say(null,'That arrow already exists.');
  snap();b.edges.push([a,c]);save();render();const[ok,m]=edgeCheck(a,c);const fb=$('fb');
  fb.className='fb'+(ok?' K':' bad');fb.innerHTML=`<span class="tag ${ok?'':'pro'}">${ok?'Connected':'Wrong connection'}</span><span class="sp"><b>${C[a].n} → ${C[c].n}.</b> ${m}</span><button class="btn" data-del="${b.edges.length-1}">Remove arrow</button>`}
-$('fb').onclick=e=>{const r=e.target.closest('[data-rm]');if(r)removeNode(r.dataset.rm);const d=e.target.closest('[data-del]');if(d){snap();const[a,c]=B().edges[+d.dataset.del];B().edges.splice(+d.dataset.del,1);selEdge=null;save();render();if(sel&&B().nodes.some(n=>n.id===sel))say(sel,`Removed the arrow <b>${C[a].n} → ${C[c].n}</b>. Tap ↶ Undo to bring it back.`);else say(null,`Removed the arrow <b>${C[a].n} → ${C[c].n}</b>.`)}};
+$('fb').onclick=e=>{if(e.target.closest('[data-close]')){sel=null;render();say(null,'Tap a piece to connect it or see details.');return}
+ const to=e.target.closest('[data-to]');if(to&&sel){const a=sel,c=to.dataset.to;addEdge(a,c);const[ok,m]=edgeCheck(a,c);sel=a;render();say(a,`<span class="tag ${ok?'':'pro'}">${ok?'Connected':'Wrong connection'}</span> <b>${a==='client'?'Users':C[a].n} → ${C[c].n}.</b> ${m}`,true);return}
+ const r=e.target.closest('[data-rm]');if(r)removeNode(r.dataset.rm);const d=e.target.closest('[data-del]');if(d){snap();const[a,c]=B().edges[+d.dataset.del];B().edges.splice(+d.dataset.del,1);selEdge=null;save();render();if(sel&&B().nodes.some(n=>n.id===sel))say(sel,`Removed the arrow <b>${C[a].n} → ${C[c].n}</b>. Tap ↶ Undo to bring it back.`);else say(null,`Removed the arrow <b>${C[a].n} → ${C[c].n}</b>.`)}};
 
 /* palette + suggestions: tap or drag */
 let drag=null;
@@ -3544,7 +3549,7 @@ board.addEventListener('pointerdown',e=>{const nx=e.target.closest('.nx');if(nx)
  const ed=e.target.closest('.edel');if(ed){snap();B().edges.splice(+ed.dataset.edel,1);selEdge=null;save();render();say(null,'Arrow removed. Tap ↶ Undo if that was a mistake.');return}
  const n=e.target.closest('.pnode');const hit=e.target.closest('.hit');
  if(hit){selEdge=+hit.dataset.e;sel=null;render();const[a,c]=B().edges[selEdge];const[ok,m]=edgeCheck(a,c);$('fb').className='fb'+(ok?' K':' bad');$('fb').innerHTML=`<span class="tag ${ok?'':'pro'}">${ok?'Arrow':'Wrong connection'}</span><span class="sp"><b>${C[a].n} → ${C[c].n}.</b> ${m}</span><button class="btn" data-del="${selEdge}">Remove arrow</button>`;return}
- if(!n){if(pickFrom){pickFrom=null;render();say(null,'Connection cancelled.')}sel=null;selEdge=null;render();return}
+ if(!n){if(pickFrom){pickFrom=null;render();say(null,'Connection cancelled.')}sel=null;selEdge=null;render();if($('fb').classList.contains('sheet'))say(null,'Tap a piece to connect it or see details.');return}
  const id=n.dataset.id,r=board.getBoundingClientRect();n.setPointerCapture(e.pointerId);
  if(e.target.closest('.hnd')){mv={mode:'link',id,x:e.clientX,y:e.clientY,moved:false};const[cx,cy]=center(id);const t=$('btmp');t.setAttribute('x1',cx);t.setAttribute('y1',cy);t.setAttribute('x2',cx);t.setAttribute('y2',cy);t.style.display='';return}
  mv={mode:'move',id,x:e.clientX,y:e.clientY,moved:false,dx:e.clientX-(n.offsetLeft+n.offsetWidth/2+r.left),dy:e.clientY-(n.offsetTop+n.offsetHeight/2+r.top)}});
@@ -3557,7 +3562,7 @@ board.addEventListener('pointerup',e=>{if(!mv)return;const m=mv;mv=null;$('btmp'
   const tgt=document.elementFromPoint(e.clientX,e.clientY)?.closest('.pnode');if(tgt&&tgt.dataset.id!==m.id)addEdge(m.id,tgt.dataset.id);else say(null,'Drop the arrow on another piece to connect them.');return}
  if(m.moved){const ne=nodeEl(m.id);if(ne)ne.classList.remove('drag');settle(m.id);save();render();return}
  if(pickFrom){const f=pickFrom;pickFrom=null;if(f!==m.id)addEdge(f,m.id);else render();return}
- sel=m.id;selEdge=null;render();say(m.id)});
+ sel=m.id;selEdge=null;render();say(m.id,undefined,true)});
 document.addEventListener('keydown',e=>{if(document.getElementById('playground').classList.contains('vhide'))return;if((e.key==='Delete'||e.key==='Backspace')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(selEdge!=null){snap();B().edges.splice(selEdge,1);selEdge=null;save();render();say(null,'Arrow deleted.')}else if(sel&&!C[sel].fixed)removeNode(sel)}});
 
 /* levels, toolbar */
@@ -3727,6 +3732,27 @@ $('gtoc').onclick=e=>{const b=e.target.closest('[data-g]');if(b)document.getElem
  .pnode .nx{width:22px;height:22px;left:-8px;top:-8px;font-size:12px}.pnode .hnd{width:22px;height:22px;margin-top:-11px;right:-6px;font-size:13px}
  .ut{top:-19px;font-size:9px;padding:1px 6px}.ut i{width:18px}.pnode .ico{width:32px;height:32px}.board .lane{font-size:9px}}
 @media (prefers-reduced-motion:reduce){.pnode.hot{animation:none}.pnode{transition:none}}
+
+/* connecting by tapping: pick a piece, then tap where its requests go */
+.cto{flex-basis:100%;border-top:1px dashed var(--line);padding-top:8px}
+.cto .ch{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--mut)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.cchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 5px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font:700 13.5px var(--ui);color:var(--ink);cursor:pointer}
+.cchip .ico{width:32px;height:32px;border-radius:9px;flex:none}.cchip .ico svg{width:18px;height:18px}
+.cchip:active{transform:scale(.97)}
+.fbx{display:none}
+.board.focus .pnode:not(.sel){opacity:.55}.board.focus .pnode.rel{opacity:1}
+.board.focus .eg:not(.hl):not(.sel){opacity:.25}
+@media(max-width:900px){
+ .fb.sheet{position:fixed;left:8px;right:8px;bottom:8px;z-index:55;max-height:58vh;overflow:auto;margin:0;padding:14px 52px 12px 14px;border-radius:18px;
+  box-shadow:0 -10px 40px -10px #0a143099,0 0 0 1px var(--line);animation:fbup .28s cubic-bezier(.2,.8,.2,1)}
+ @keyframes fbup{from{transform:translateY(30px);opacity:.3}to{transform:none;opacity:1}}
+ .fb.sheet .fbx{display:grid;place-items:center;position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);font:800 20px/1 var(--ui);color:var(--mut)}
+ .fb.sheet .sp{min-width:0;flex:1 1 calc(100% - 120px)}.fb.sheet>.btn{min-height:40px;font-size:13.5px}
+ .fb.sheet .fbx{order:-2}.fb.sheet .cto{order:-1;border-top:0;padding-top:0;flex:1}
+ .cchip{flex:1 1 calc(50% - 8px)}
+}
+@media (prefers-reduced-motion:reduce){.fb.sheet{animation:none}}
 </style>
 <style>
 .jprog{margin:0 4px 10px;font-size:13px;color:var(--mut);font-weight:700}
