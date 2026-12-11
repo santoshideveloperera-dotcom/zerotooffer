@@ -3745,8 +3745,8 @@ $('gtoc').onclick=e=>{const b=e.target.closest('[data-g]');if(b)document.getElem
 .board.focus .eg:not(.hl):not(.sel){opacity:.25}
 @media(max-width:900px){
  .fb.sheet{position:fixed;left:8px;right:8px;bottom:8px;z-index:55;max-height:58vh;overflow:auto;margin:0;padding:14px 52px 12px 14px;border-radius:18px;
-  box-shadow:0 -10px 40px -10px #0a143099,0 0 0 1px var(--line);animation:fbup .28s cubic-bezier(.2,.8,.2,1)}
- @keyframes fbup{from{transform:translateY(30px);opacity:.3}to{transform:none;opacity:1}}
+  box-shadow:0 -10px 40px -10px #0a143099,0 0 0 1px var(--line);animation:fbup .18s ease-out}
+ @keyframes fbup{from{transform:translateY(16px);opacity:.4}to{transform:none;opacity:1}}
  .fb.sheet .fbx{display:grid;place-items:center;position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);font:800 20px/1 var(--ui);color:var(--mut)}
  .fb.sheet .sp{min-width:0;flex:1 1 calc(100% - 120px)}.fb.sheet>.btn{min-height:40px;font-size:13.5px}
  .fb.sheet .fbx{order:-2}.fb.sheet .cto{order:-1;border-top:0;padding-top:0;flex:1}
