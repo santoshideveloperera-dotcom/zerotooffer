@@ -3051,7 +3051,7 @@ $('tray').innerHTML=groups.map(g=>`<span class="tl">${g}</span>`+Object.keys(C).
 /* rendering */
 const board=$('board'),svg=$('bsvg');
 function nodeEl(id){return board.querySelector(`.pnode[data-id="${id}"]`)}
-function render(){const b=B(),W=board.clientWidth,H=board.clientHeight;
+function render(){const b=B();if(board.clientWidth&&b.h&&Math.abs(board.clientHeight-b.h)>1)board.style.height=Math.max(BMIN(),b.h)+'px';if(!mv)fitBoard();const W=board.clientWidth,H=board.clientHeight;
  board.querySelectorAll('.pnode').forEach(e=>{if(!b.nodes.some(n=>n.id===e.dataset.id))e.remove()});
  for(const n of b.nodes){let e=nodeEl(n.id);const [v]=verd(n.id,S.lv);
   if(!e){e=document.createElement('div');e.className='pnode';e.dataset.id=n.id;e.innerHTML=`${C[n.id].fixed?'':'<button class="nx" aria-label="Remove '+C[n.id].n+'">×</button>'}${icon(n.id)}<span class="nm"></span><span class="v"></span><span class="hnd" title="Drag to another piece to connect" aria-label="Connect">+</span>`;e.querySelector('.nm').textContent=C[n.id].n;board.append(e)}
@@ -3469,11 +3469,29 @@ const LANE_NAMES=()=>laneN()===3?['Front door','Servers','Data']:['Users','Edge'
 function drawLanes(){board.querySelectorAll('.lane,.lanel').forEach(e=>e.remove());const N=laneN(),W=board.clientWidth;
  LANE_NAMES().forEach((t,i)=>{const d=document.createElement('div');d.className='lane';d.textContent=t;d.style.left=((i+.5)/N*W)+'px';board.prepend(d);
   if(i){const l=document.createElement('div');l.className='lanel';l.style.left=(i/N*W)+'px';board.prepend(l)}})}
-function laneSpot(id,nodes){const N=laneN(),H=board.clientHeight,col=laneOf(id),x=(col+.5)/N;
- const ys=[.21,.45,.69,.9];const y=ys.find(y=>!nodes.some(n=>n.id!==id&&laneOf(n.id)===col&&Math.abs(n.y-y)*H<130));
- return y!==undefined?[x,y]:[x+(Math.random()-.5)*.06,.45+Math.random()*.3]}
-function tidy(){const b=B();snap();const N=laneN(),by={};b.nodes.forEach(n=>(by[laneOf(n.id)]=by[laneOf(n.id)]||[]).push(n));
- Object.entries(by).forEach(([c,list])=>{list.sort((a,z)=>a.y-z.y);const k=list.length;list.forEach((n,i)=>{n.x=(+c+.5)/N;n.y=k===1?.5:.21+i*(Math.min(.69,(k-1)*.24))/(k-1)})});
+/* Each lane is a column; pieces stack in it. When a lane is full the board grows taller,
+   so pieces never pile on top of each other. Positions are stored as fractions of the board. */
+const BMIN=()=>board.clientWidth<=640?600:620;
+const SLOT=()=>{const e=board.querySelector('.pnode:not([data-id=client])')||board.querySelector('.pnode');return Math.max(118,(e?e.offsetHeight:108)+34)};
+function setBoardH(h){const H0=board.clientHeight,H=Math.max(BMIN(),Math.round(h));if(!H0||!board.clientWidth||Math.abs(H-H0)<2)return;
+ B().nodes.forEach(n=>n.y=n.y*H0/H);board.style.height=H+'px';B().h=H}
+function fitBoard(){const cnt={};B().nodes.forEach(n=>{const l=laneOf(n.id);cnt[l]=(cnt[l]||0)+1});
+ const most=Math.max(1,...Object.values(cnt)),lowest=Math.max(0,...B().nodes.map(n=>n.y*board.clientHeight));
+ setBoardH(Math.max(56+most*SLOT()+16,lowest+SLOT()/2+16))}
+function overlaps(id,x,y){const W=board.clientWidth,H=board.clientHeight,dw=W<=640?100:132,me=nodeEl(id),w=me?me.offsetWidth:dw,h=me?me.offsetHeight:100;
+ return B().nodes.some(n=>{if(n.id===id)return false;const o=nodeEl(n.id),ow=o?o.offsetWidth:dw,oh=o?o.offsetHeight:100;
+  return Math.abs(n.x*W-x*W)<(w+ow)/2-4&&Math.abs(n.y*H-y*H)<(h+oh)/2+26})}
+function laneSpot(id,nodes){const N=laneN(),col=laneOf(id),x=(col+.5)/N,sl=SLOT();
+ for(let k=0;k<40;k++){const py=56+sl/2+k*sl;if(py+sl/2>board.clientHeight)setBoardH(py+sl/2+16);const y=py/board.clientHeight;if(!overlaps(id,x,y))return[x,y]}
+ return[x,.5]}
+/* after a drag, keep the piece where it was dropped; if it lands on another piece, slide it to the nearest free spot */
+function settle(id){const n=B().nodes.find(x=>x.id===id);if(!n||!overlaps(id,n.x,n.y))return;const H=board.clientHeight,W=board.clientWidth;
+ for(let d=12;d<1200;d+=12)for(const [dx,dy] of [[0,d],[0,-d],[d,0],[-d,0],[d,d],[-d,d],[d,-d],[-d,-d]]){const x=n.x+dx/W,y=n.y+dy/H;
+  if(x<.04||x>.96||y<.04)continue;if(y>.97){setBoardH((y*H)+90);}const yy=(n.y*H+dy)/board.clientHeight;if(!overlaps(id,x,yy)){n.x=x;n.y=yy;return}}}
+function tidy(){const b=B();snap();const N=laneN(),by={},hh=n=>{const e=nodeEl(n.id);return (e?e.offsetHeight:108)+30};
+ b.nodes.forEach(n=>(by[laneOf(n.id)]=by[laneOf(n.id)]||[]).push(n));
+ const tot=l=>l.reduce((s,n)=>s+hh(n),0);setBoardH(Math.max(...Object.values(by).map(tot))+72);const H=board.clientHeight;
+ Object.entries(by).forEach(([c,list])=>{list.sort((a,z)=>a.y-z.y);let y=50+(H-66-tot(list))/2;list.forEach(n=>{const h=hh(n);n.x=(+c+.5)/N;n.y=(y+h/2+6)/H;y+=h})});
  save();render()}
 function addNode(id,x,y){const b=B();if(b.nodes.some(n=>n.id===id)){sel=id;render();say(id);return}
  if(x==null){[x,y]=laneSpot(id,b.nodes);snap();b.nodes.push({id,x,y});sel=id;save();render();say(id);return}
@@ -3530,11 +3548,12 @@ board.addEventListener('pointerdown',e=>{const nx=e.target.closest('.nx');if(nx)
  mv={mode:'move',id,x:e.clientX,y:e.clientY,moved:false,dx:e.clientX-(n.offsetLeft+n.offsetWidth/2+r.left),dy:e.clientY-(n.offsetTop+n.offsetHeight/2+r.top)}});
 board.addEventListener('pointermove',e=>{if(!mv)return;const r=board.getBoundingClientRect();if(Math.hypot(e.clientX-mv.x,e.clientY-mv.y)>4)mv.moved=true;
  if(mv.mode==='link'){const t=$('btmp');t.setAttribute('x2',e.clientX-r.left);t.setAttribute('y2',e.clientY-r.top)}
- else if(mv.moved){if(!mv.snapped){mv.snapped=1;snap()}const n=B().nodes.find(x=>x.id===mv.id);n.x=Math.min(.95,Math.max(.05,(e.clientX-mv.dx-r.left)/r.width));n.y=Math.min(.95,Math.max(.05,(e.clientY-mv.dy-r.top)/r.height));place(nodeEl(mv.id),n,r.width,r.height);drawEdges()}});
+ else if(mv.moved){if(!mv.snapped){mv.snapped=1;snap();nodeEl(mv.id).classList.add('drag')}const n=B().nodes.find(x=>x.id===mv.id);n.x=Math.min(.95,Math.max(.05,(e.clientX-mv.dx-r.left)/r.width));n.y=Math.min(.95,Math.max(.05,(e.clientY-mv.dy-r.top)/r.height));place(nodeEl(mv.id),n,r.width,r.height);if(!mv.raf)mv.raf=requestAnimationFrame(()=>{if(mv)mv.raf=0;drawEdges()})}});
+board.addEventListener('pointercancel',()=>{if(mv&&mv.mode==='move'){const ne=nodeEl(mv.id);if(ne)ne.classList.remove('drag');mv=null;save();render()}else if(mv){mv=null;$('btmp').style.display='none'}});
 board.addEventListener('pointerup',e=>{if(!mv)return;const m=mv;mv=null;$('btmp').style.display='none';
  if(m.mode==='link'){if(!m.moved){pickFrom=m.id;sel=null;render();say(null,`Now tap the piece that <b>${C[m.id].n}</b> should connect to.`);return}
   const tgt=document.elementFromPoint(e.clientX,e.clientY)?.closest('.pnode');if(tgt&&tgt.dataset.id!==m.id)addEdge(m.id,tgt.dataset.id);else say(null,'Drop the arrow on another piece to connect them.');return}
- if(m.moved){save();return}
+ if(m.moved){const ne=nodeEl(m.id);if(ne)ne.classList.remove('drag');settle(m.id);save();render();return}
  if(pickFrom){const f=pickFrom;pickFrom=null;if(f!==m.id)addEdge(f,m.id);else render();return}
  sel=m.id;selEdge=null;render();say(m.id)});
 document.addEventListener('keydown',e=>{if(document.getElementById('playground').classList.contains('vhide'))return;if((e.key==='Delete'||e.key==='Backspace')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){if(selEdge!=null){snap();B().edges.splice(selEdge,1);selEdge=null;save();render();say(null,'Arrow deleted.')}else if(sel&&!C[sel].fixed)removeNode(sel)}});
@@ -3695,7 +3714,9 @@ $('gtoc').onclick=e=>{const b=e.target.closest('[data-g]');if(b)document.getElem
 .ut i{background:#ffffff1c!important}.ut s{background:#5fe3a1!important}.ut.warn s{background:#ffbf47!important}.ut.bad s{background:#ff6b5e!important}.ut.bad{color:#ff8a80;border-color:#ff6b5e!important}
 .board .lane{position:absolute;top:10px;font:800 10.5px/1 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:#7f93c0;opacity:.75;transform:translateX(-50%);pointer-events:none;white-space:nowrap}
 .board .lanel{position:absolute;top:30px;bottom:12px;width:1px;background:linear-gradient(#ffffff10,#ffffff00);pointer-events:none}
-@media(max-width:640px){.pnode{width:96px;padding:7px 6px}.pnode .ico{width:32px;height:32px}.board .lane{font-size:9px}}
+
+.pnode.drag{transition:none!important;z-index:6;cursor:grabbing;box-shadow:0 0 0 2px #8fb2ff88,0 22px 40px -12px #000c!important;scale:1.04}
+@media(max-width:640px){.pnode{width:100px;padding:7px 5px;font-size:11px;gap:4px}.pnode .nm{padding:0 9px;overflow-wrap:anywhere}.pnode .v{white-space:nowrap;font-size:9px;padding:1px 6px}.pnode .ico{width:32px;height:32px}.board .lane{font-size:9px}}
 @media (prefers-reduced-motion:reduce){.pnode.hot{animation:none}.pnode{transition:none}}
 </style>
 <style>
