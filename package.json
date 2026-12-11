@@ -13,6 +13,7 @@
     "build:judge": "python3 scripts/build-judge.py",
     "build:lld": "python3 scripts/build-lld.py",
     "build:js-handbook": "python3 scripts/build-js-handbook.py",
-    "build": "npm run build:problems && npm run build:judge"
+    "build": "npm run build:problems && npm run build:judge",
+    "build:static": "node scripts/build-static.mjs"
   }
 }

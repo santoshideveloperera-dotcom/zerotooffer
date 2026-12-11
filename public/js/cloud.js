@@ -24,6 +24,7 @@ window.ZTO = (function () {
   const detect = () => modeReady || (modeReady = (async () => {
     if (hasClaude) { api.mode = 'claude'; return api.mode; }
     if (!/^https?:$/.test(location.protocol)) return api.mode;
+    if (document.querySelector('meta[name="zto-static"]')) return api.mode; // static build: no server to ask
     try {
       const r = await fetch('/api/health', { credentials: 'same-origin' });
       if (r.ok) { const h = await r.json(); if (h && h.ok) { api.mode = 'server'; api.serverAI = !!h.ai; } }

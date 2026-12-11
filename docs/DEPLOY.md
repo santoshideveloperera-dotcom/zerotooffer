@@ -1,3 +1,13 @@
+# Deploy
+
+## Free preview (no server, no cost)
+
+The site works without the server: lessons, animations, the judge, LLD, HLD and the path all run in the browser, and progress is saved in the browser. Accounts, discussions and AI mock interviews stay hidden until the server is deployed.
+
+1. On GitHub open **Settings → Pages** and set **Source** to **GitHub Actions** (one time).
+2. Every push to `main` runs `.github/workflows/pages.yml`, which builds `dist/` with `npm run build:static -- <url>` and publishes it.
+3. The site appears at `https://<user>.github.io/<repo>/`.
+
 # Deploying Zero to Offer
 
 The whole product is one Node.js process: it serves the website from `public/` and the API under `/api/`, and keeps its data in one SQLite file. It needs **Node.js 22.12 or newer** and **no npm packages**.
