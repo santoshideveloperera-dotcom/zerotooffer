@@ -12,6 +12,10 @@ An interview-prep website for software engineers, built around one idea: **watch
 
 Live version: https://claude.ai/artifact/GWz1t1ToBAEeHCpo2Nuz8H
 
+## The agent team
+
+This repo ships with an AI team for Claude Code — marketing, product, UX/UI, full-stack, DevOps, sales and admin — built from the most-starred open-source agent and skill collections. See [.claude/TEAM.md](.claude/TEAM.md).
+
 ## Run it
 
 Needs **Node.js 22.12+**. There are no npm packages to install.
