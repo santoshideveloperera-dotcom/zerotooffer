@@ -3060,7 +3060,7 @@ function render(){const b=B();if(board.clientWidth&&b.h&&Math.abs(board.clientHe
  drawEdges();drawLanes();$('bhint').style.display=b.nodes.length>1?'none':'';
  document.querySelectorAll('[data-add]').forEach(x=>x.classList.toggle('placed',b.nodes.some(n=>n.id===x.dataset.add)));
  evaluate();simUpdate()}
-function place(e,n,W,H){e.style.left=Math.min(W-e.offsetWidth-14,Math.max(6,n.x*W-e.offsetWidth/2))+'px';e.style.top=Math.min(H-e.offsetHeight-6,Math.max(30,n.y*H-e.offsetHeight/2))+'px'}
+function place(e,n,W,H){e.style.left=Math.min(W-e.offsetWidth-(W<=640?3:14),Math.max(6,n.x*W-e.offsetWidth/2))+'px';e.style.top=Math.min(H-e.offsetHeight-6,Math.max(30,n.y*H-e.offsetHeight/2))+'px'}
 function center(id){const e=nodeEl(id);return e?[e.offsetLeft+e.offsetWidth/2,e.offsetTop+e.offsetHeight/2,e.offsetWidth/2+3,e.offsetHeight/2+3]:null}
 function trim(a,b){const dx=b[0]-a[0],dy=b[1]-a[1];const t=Math.min(dx?b[2]/Math.abs(dx):1e9,dy?b[3]/Math.abs(dy):1e9);return[b[0]-dx*t,b[1]-dy*t]}
 function drawEdges(){const g=$('bedges');g.innerHTML='';const NS='http://www.w3.org/2000/svg';B().edges.forEach(([a,b],i)=>{const A=center(a),Bc=center(b);if(!A||!Bc)return;const s=trim(Bc,A),t=trim(A,Bc);const bad=!edgeCheck(a,b)[0];
@@ -3191,7 +3191,7 @@ function openInfo(id){const d=INFO[id];if(!d)return;infoId=id;const c=C[id];
  $('isheet').classList.add('show');$('isheet').querySelector('.ibox').scrollTop=0;$('iClose').focus()}
 const closeInfo=()=>{$('isheet').classList.remove('show');infoId=null};
 $('iClose').onclick=closeInfo;$('iBack').onclick=closeInfo;$('isheet').onclick=e=>{if(e.target.id==='isheet')closeInfo()};
-$('iAdd').onclick=()=>{const id=infoId;closeInfo();addNode(id);board.scrollIntoView({block:'center'})};
+$('iAdd').onclick=()=>{const id=infoId;closeInfo();addNode(id);showNew(id)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&infoId)closeInfo()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-info]');if(b){e.preventDefault();openInfo(b.dataset.info)}});
 
@@ -3472,14 +3472,14 @@ function drawLanes(){board.querySelectorAll('.lane,.lanel').forEach(e=>e.remove(
 /* Each lane is a column; pieces stack in it. When a lane is full the board grows taller,
    so pieces never pile on top of each other. Positions are stored as fractions of the board. */
 const BMIN=()=>board.clientWidth<=640?600:620;
-const SLOT=()=>{const e=board.querySelector('.pnode:not([data-id=client])')||board.querySelector('.pnode');return Math.max(118,(e?e.offsetHeight:108)+34)};
+const SLOT=()=>{const e=board.querySelector('.pnode:not([data-id=client])')||board.querySelector('.pnode');return Math.max(board.clientWidth<=640?78:118,(e?e.offsetHeight:108)+34)};
 function setBoardH(h){const H0=board.clientHeight,H=Math.max(BMIN(),Math.round(h));if(!H0||!board.clientWidth||Math.abs(H-H0)<2)return;
  B().nodes.forEach(n=>n.y=n.y*H0/H);board.style.height=H+'px';B().h=H}
 function fitBoard(){const cnt={};B().nodes.forEach(n=>{const l=laneOf(n.id);cnt[l]=(cnt[l]||0)+1});
  const most=Math.max(1,...Object.values(cnt)),lowest=Math.max(0,...B().nodes.map(n=>n.y*board.clientHeight));
  setBoardH(Math.max(56+most*SLOT()+16,lowest+SLOT()/2+16))}
-function overlaps(id,x,y){const W=board.clientWidth,H=board.clientHeight,dw=W<=640?100:132,me=nodeEl(id),w=me?me.offsetWidth:dw,h=me?me.offsetHeight:100;
- return B().nodes.some(n=>{if(n.id===id)return false;const o=nodeEl(n.id),ow=o?o.offsetWidth:dw,oh=o?o.offsetHeight:100;
+function overlaps(id,x,y){const W=board.clientWidth,H=board.clientHeight,dw=W<=640?108:132,me=nodeEl(id),w=me?me.offsetWidth:dw,dh=W<=640?50:108,h=me?me.offsetHeight:dh;
+ return B().nodes.some(n=>{if(n.id===id)return false;const o=nodeEl(n.id),ow=o?o.offsetWidth:dw,oh=o?o.offsetHeight:dh;
   return Math.abs(n.x*W-x*W)<(w+ow)/2-4&&Math.abs(n.y*H-y*H)<(h+oh)/2+26})}
 function laneSpot(id,nodes){const N=laneN(),col=laneOf(id),x=(col+.5)/N,sl=SLOT();
  for(let k=0;k<40;k++){const py=56+sl/2+k*sl;if(py+sl/2>board.clientHeight)setBoardH(py+sl/2+16);const y=py/board.clientHeight;if(!overlaps(id,x,y))return[x,y]}
@@ -3493,6 +3493,8 @@ function tidy(){const b=B();snap();const N=laneN(),by={},hh=n=>{const e=nodeEl(n
  const tot=l=>l.reduce((s,n)=>s+hh(n),0);setBoardH(Math.max(...Object.values(by).map(tot))+72);const H=board.clientHeight;
  Object.entries(by).forEach(([c,list])=>{list.sort((a,z)=>a.y-z.y);let y=50+(H-66-tot(list))/2;list.forEach(n=>{const h=hh(n);n.x=(+c+.5)/N;n.y=(y+h/2+6)/H;y+=h})});
  save();render()}
+function showNew(id){const e=nodeEl(id);if(!e)return;e.classList.remove('new');void e.offsetWidth;e.classList.add('new');
+ if(matchMedia('(max-width:900px)').matches)e.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
 function addNode(id,x,y){const b=B();if(b.nodes.some(n=>n.id===id)){sel=id;render();say(id);return}
  if(x==null){[x,y]=laneSpot(id,b.nodes);snap();b.nodes.push({id,x,y});sel=id;save();render();say(id);return}
  if(x==null){const W=board.clientWidth,H=board.clientHeight,nw=W<=640?90:118,gap=W<=640?24:58,cols=Math.max(2,Math.floor((W-20+gap)/(nw+gap))),rows=Math.max(4,Math.floor((H-40)/136)),slots=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)slots.push([(10+c*(nw+gap)+nw/2)/W,(92+r*136)/H]);const free=slots.find(([sx,sy])=>!b.nodes.some(n=>Math.abs(n.x-sx)*W<nw&&Math.abs(n.y-sy)*H<120))||[.5,.5];[x,y]=free}
@@ -3534,7 +3536,7 @@ tray.addEventListener('touchend',e=>{if(!td)return;const d=td,t=e.changedTouches
 tray.addEventListener('touchcancel',tdEnd);
 tray.addEventListener('contextmenu',e=>{if(e.target.closest('[data-add]'))e.preventDefault()});
 let skipClick=false;
-document.addEventListener('click',e=>{const it=e.target.closest('[data-add]');if(!it)return;if(skipClick){skipClick=false;return}addNode(it.dataset.add);if(matchMedia('(max-width:900px)').matches)board.scrollIntoView({block:'center'})});
+document.addEventListener('click',e=>{const it=e.target.closest('[data-add]');if(!it)return;if(skipClick){skipClick=false;return}addNode(it.dataset.add);showNew(it.dataset.add)});
 
 /* board: move nodes, connect, select */
 let mv=null;
@@ -3716,7 +3718,14 @@ $('gtoc').onclick=e=>{const b=e.target.closest('[data-g]');if(b)document.getElem
 .board .lanel{position:absolute;top:30px;bottom:12px;width:1px;background:linear-gradient(#ffffff10,#ffffff00);pointer-events:none}
 
 .pnode.drag{transition:none!important;z-index:6;cursor:grabbing;box-shadow:0 0 0 2px #8fb2ff88,0 22px 40px -12px #000c!important;scale:1.04}
-@media(max-width:640px){.pnode{width:100px;padding:7px 5px;font-size:11px;gap:4px}.pnode .nm{padding:0 9px;overflow-wrap:anywhere}.pnode .v{white-space:nowrap;font-size:9px;padding:1px 6px}.pnode .ico{width:32px;height:32px}.board .lane{font-size:9px}}
+.pnode.new{animation:pgnew 1.1s ease-out}@keyframes pgnew{0%{box-shadow:0 0 0 0 #8fb2ffcc}100%{box-shadow:0 0 0 18px #8fb2ff00}}
+/* phones: compact one-row cards so many pieces fit and the whole design stays readable */
+@media(max-width:640px){.pnode{width:108px;min-height:46px;flex-direction:row;align-items:center;justify-content:flex-start;gap:5px;padding:6px 12px 10px 5px;text-align:left;font-size:10.5px;border-radius:12px}
+ .pnode .ico{width:24px;height:24px;flex:none;border-radius:7px;box-shadow:0 0 0 3px color-mix(in srgb,var(--gc) 25%,transparent)!important}.pnode .ico svg{width:14px;height:14px}
+ .pnode .nm{font-size:10px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal;hyphens:auto}
+ .pnode .v{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);white-space:nowrap;font-size:8.5px;padding:1px 6px;background:#0e1830!important;border:1px solid var(--nl)}
+ .pnode .nx{width:22px;height:22px;left:-8px;top:-8px;font-size:12px}.pnode .hnd{width:22px;height:22px;margin-top:-11px;right:-6px;font-size:13px}
+ .ut{top:-19px;font-size:9px;padding:1px 6px}.ut i{width:18px}.pnode .ico{width:32px;height:32px}.board .lane{font-size:9px}}
 @media (prefers-reduced-motion:reduce){.pnode.hot{animation:none}.pnode{transition:none}}
 </style>
 <style>
