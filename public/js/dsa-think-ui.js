@@ -150,6 +150,7 @@
     const seeded = opts.map((id, i) => [id, (id.charCodeAt(0) * 31 + P.id.length * 7 + i * 13) % 17]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
     const done = !!solved()[P.id];
     host.innerHTML = `<details class="zthink"${done ? '' : ' open'}><summary><span>🧠 Think first, then code</span><span class="meta">${s.plan ? 'Plan saved' : 'About 2 minutes'}</span></summary><div class="in">
+      ${window.ZSignals ? ZSignals.mini(P) : ''}
       ${pt ? `<div class="zstep" data-s="1"><h5>1. Which pattern is this?</h5><div class="opts">${seeded.map(id => `<button data-p="${id}">${esc(ptById(id).t)}</button>`).join('')}</div><div class="zfb" aria-live="polite"></div></div>
       <div class="zstep" data-s="2"><h5>2. Which of the five ways wins?</h5><div class="opts">${WAYS.map((w, i) => `<button data-w="${i + 1}">${i + 1}. ${w[0]}</button>`).join('')}</div><div class="zfb" aria-live="polite"></div></div>` :
       `<div class="zstep"><h5>1. Check the five ways</h5><p class="meta" style="margin:0">${isJS ? 'This is a JavaScript-behaviour question, so think about the language rules: closures, <code>this</code>, timers and promises.' : 'This one mixes ideas, so walk the five ways:'} ${WAYS.map((w, i) => `<b>${i + 1}.</b> ${w[0]}`).join(' · ')}</p></div>`}
