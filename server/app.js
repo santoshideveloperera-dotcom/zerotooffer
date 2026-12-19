@@ -5,15 +5,17 @@ const { createStatic } = require('./lib/static');
 const { createAuth } = require('./lib/auth');
 const { createMailer } = require('./lib/mail');
 const { createAI } = require('./lib/ai');
+const { createCashfree } = require('./lib/cashfree');
 
 const sitemap = base => '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   ['/', '/privacy.html', '/terms.html'].map(p => `  <url><loc>${base}${p}</loc></url>`).join('\n') + '\n</urlset>\n';
 
 function createApp({ cfg, db, fetchImpl }) {
   const router = createRouter();
-  const ctx = { db, cfg, auth: createAuth(db, cfg), limit: createLimiter(), mail: createMailer(cfg, fetchImpl), ai: createAI(cfg, fetchImpl), ip: req => clientIp(req, cfg.trustProxy) };
+  const ctx = { db, cfg, auth: createAuth(db, cfg), limit: createLimiter(), mail: createMailer(cfg, fetchImpl), ai: createAI(cfg, fetchImpl), cashfree: createCashfree(cfg, fetchImpl || fetch), ip: req => clientIp(req, cfg.trustProxy) };
   require('./routes/auth')(router, ctx);
   require('./routes/data')(router, ctx);
+  require('./routes/billing')(router, ctx);
   const serveStatic = createStatic(cfg.publicDir, { appUrl: cfg.appUrl });
 
   // Clear out expired sessions once an hour.
@@ -25,7 +27,7 @@ function createApp({ cfg, db, fetchImpl }) {
     try { pathname = new URL(req.url, 'http://local').pathname; } catch (e) { return send(res, 400, { error: 'Bad URL.' }); }
     try {
       if (pathname.startsWith('/api/')) {
-        checkSameSite(req, cfg.appUrl);
+        if (pathname !== '/api/billing/webhook') checkSameSite(req, cfg.appUrl); // Cashfree's server calls the webhook; it is checked by signature instead
         const m = router.match(req.method, pathname);
         if (!m) throw new HttpError(404, 'No such API endpoint.', 'not_found');
         if (m.methodNotAllowed) throw new HttpError(405, 'That method isn’t allowed here.', 'method');

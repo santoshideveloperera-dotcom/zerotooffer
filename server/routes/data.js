@@ -7,7 +7,7 @@ const THREAD = /^[a-z]{1,3}-[a-z0-9-]{1,100}$/;
 const MAX_VALUE = 512 * 1024, MAX_TOTAL = 5 * 1024 * 1024;
 const day = () => new Date().toISOString().slice(0, 10);
 
-module.exports = function dataRoutes(r, { db, cfg, auth, limit, ai, ip }) {
+module.exports = function dataRoutes(r, { db, cfg, auth, limit, ai, ip, cashfree }) {
   /* ---------- progress ---------- */
   r.get('/api/progress', (req, res) => {
     const u = auth.requireUser(req);
@@ -67,18 +67,24 @@ module.exports = function dataRoutes(r, { db, cfg, auth, limit, ai, ip }) {
   });
 
   /* ---------- AI ---------- */
-  const remaining = u => Math.max(0, cfg.aiDailyLimit - ((db.s.getUsage.get(u.id, day()) || {}).count || 0));
+  // With payments switched on, free accounts get a small daily taste of AI and Pro gets the full limit.
+  const paywall = () => !!(cashfree && cashfree.enabled());
+  const dailyFor = u => (!paywall() || auth.isPro(u) || auth.isAdmin(u)) ? cfg.aiDailyLimit : cfg.aiFreeDaily;
+  const remaining = u => Math.max(0, dailyFor(u) - ((db.s.getUsage.get(u.id, day()) || {}).count || 0));
 
   r.get('/api/ai/status', (req, res) => {
     const u = auth.currentUser(req);
-    send(res, 200, { enabled: ai.enabled(), signedIn: !!u, remaining: u ? remaining(u) : 0, dailyLimit: cfg.aiDailyLimit });
+    send(res, 200, { enabled: ai.enabled(), signedIn: !!u, remaining: u ? remaining(u) : 0, dailyLimit: u ? dailyFor(u) : cfg.aiDailyLimit, pro: !!u && auth.isPro(u), paywall: paywall() });
   });
 
   r.post('/api/ai', async (req, res) => {
     const u = auth.requireUser(req);
     if (!ai.enabled()) throw new HttpError(503, 'AI features aren’t set up on this server yet.', 'unavailable');
     limit('ai:' + u.id, 12, 60000);
-    if (!auth.isAdmin(u) && remaining(u) <= 0) throw new HttpError(429, `You’ve used today’s ${cfg.aiDailyLimit} AI requests. They reset at midnight UTC.`, 'quota');
+    if (!auth.isAdmin(u) && remaining(u) <= 0) {
+      if (paywall() && !auth.isPro(u)) throw new HttpError(402, `You’ve used today’s ${cfg.aiFreeDaily} free AI requests. Pro gives you ${cfg.aiDailyLimit} a day for mock interviews and plan reviews.`, 'pro_required');
+      throw new HttpError(429, `You’ve used today’s ${dailyFor(u)} AI requests. They reset at midnight UTC.`, 'quota');
+    }
     const b = await readJson(req, 200 * 1024);
     const input = b.input;
     const size = JSON.stringify(input || '').length;
@@ -110,7 +116,8 @@ module.exports = function dataRoutes(r, { db, cfg, auth, limit, ai, ip }) {
     send(res, 200, {
       users: S.users.get().n, signups7d: S.signups.get(d7).n, active1d: S.active.get(d1).n, active7d: S.active.get(d7).n,
       posts: S.posts.get().n, aiToday: S.aiToday.get(day()).n,
-      recentUsers: S.recentUsers.all(), topThreads: S.topThreads.all(), recentPosts: db.s.recentPosts.all(30)
+      recentUsers: S.recentUsers.all(), topThreads: S.topThreads.all(), recentPosts: db.s.recentPosts.all(30),
+      pro: S.pro.get(now).n, paid30d: S.revenue.get(now - 30 * 86400000), paidAll: S.revenue.get(0), recentPayments: S.recentPayments.all()
     });
   });
 

@@ -51,8 +51,9 @@ function createAuth(db, cfg) {
   const isAdmin = u => !!u && (u.role === 'admin' || cfg.adminEmails.includes(u.email));
   function requireUser(req) { const u = currentUser(req); if (!u) throw new HttpError(401, 'Sign in to do this.', 'signed_out'); return u; }
   function requireAdmin(req) { const u = requireUser(req); if (!isAdmin(u)) throw new HttpError(403, 'Only admins can do this.', 'forbidden'); return u; }
-  const publicUser = u => ({ id: u.id, email: u.email, name: u.name, plan: u.plan, admin: isAdmin(u), createdAt: u.created_at });
-  return { startSession, endSession, currentUser, requireUser, requireAdmin, isAdmin, publicUser };
+  const isPro = u => !!u && (u.pro_until || 0) > Date.now();
+  const publicUser = u => ({ id: u.id, email: u.email, name: u.name, plan: isPro(u) ? 'pro' : 'free', proUntil: isPro(u) ? u.pro_until : null, admin: isAdmin(u), createdAt: u.created_at });
+  return { startSession, endSession, currentUser, requireUser, requireAdmin, isAdmin, isPro, publicUser };
 }
 
 module.exports = { hashPassword, verifyPassword, DUMMY, sha, token, createAuth, COOKIE };

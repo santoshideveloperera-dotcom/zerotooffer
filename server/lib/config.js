@@ -24,7 +24,16 @@ function loadConfig(env = process.env) {
     aiMaxTokens: int(env.AI_MAX_TOKENS, 1500),
     resendKey: env.RESEND_API_KEY || '',
     mailFrom: env.MAIL_FROM || 'Zero to Offer <no-reply@example.com>',
-    logMail: env.NODE_ENV !== 'production'
+    logMail: env.NODE_ENV !== 'production',
+    // Cashfree payments (Pro). Leave the keys empty and the site stays completely free.
+    cashfreeAppId: env.CASHFREE_APP_ID || '',
+    cashfreeSecret: env.CASHFREE_SECRET_KEY || '',
+    cashfreeEnv: env.CASHFREE_ENV === 'production' ? 'production' : 'sandbox',
+    cashfreeBase: (env.CASHFREE_API_URL || (env.CASHFREE_ENV === 'production' ? 'https://api.cashfree.com/pg' : 'https://sandbox.cashfree.com/pg')).replace(/\/+$/, ''),
+    cashfreeApiVersion: env.CASHFREE_API_VERSION || '2025-01-01',
+    priceMonth: int(env.PRO_PRICE_MONTH, 299),
+    priceYear: int(env.PRO_PRICE_YEAR, 1999),
+    aiFreeDaily: int(env.AI_FREE_DAILY, 3)
   };
 }
 

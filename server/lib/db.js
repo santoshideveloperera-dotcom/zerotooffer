@@ -49,7 +49,19 @@ const MIGRATIONS = [
      day TEXT NOT NULL,
      count INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (user_id, day)
-   );`
+   );`,
+  `ALTER TABLE users ADD COLUMN pro_until INTEGER;
+   CREATE TABLE payments (
+     order_id TEXT PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     plan TEXT NOT NULL,
+     amount INTEGER NOT NULL,
+     days INTEGER NOT NULL,
+     status TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     paid_at INTEGER
+   );
+   CREATE INDEX payments_user ON payments(user_id, created_at);`
 ];
 
 function openDb(file) {
@@ -99,6 +111,11 @@ function repo(db) {
     getUsage: q('SELECT count FROM ai_usage WHERE user_id = ? AND day = ?'),
     bumpUsage: q(`INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1)
                   ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1`),
+    insertPayment: q('INSERT INTO payments (order_id, user_id, plan, amount, days, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+    getPayment: q('SELECT * FROM payments WHERE order_id = ?'),
+    markPaid: q("UPDATE payments SET status = 'paid', paid_at = ? WHERE order_id = ?"),
+    setPaymentStatus: q('UPDATE payments SET status = ? WHERE order_id = ?'),
+    setPro: q("UPDATE users SET pro_until = ?, plan = 'pro' WHERE id = ?"),
     stat: {
       users: q('SELECT COUNT(*) AS n FROM users'),
       signups: q('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?'),
@@ -106,7 +123,10 @@ function repo(db) {
       posts: q('SELECT COUNT(*) AS n FROM posts WHERE deleted = 0'),
       aiToday: q('SELECT COALESCE(SUM(count), 0) AS n FROM ai_usage WHERE day = ?'),
       recentUsers: q('SELECT id, name, email, created_at, last_seen FROM users ORDER BY created_at DESC LIMIT 20'),
-      topThreads: q('SELECT thread, COUNT(*) AS n FROM posts WHERE deleted = 0 GROUP BY thread ORDER BY n DESC LIMIT 10')
+      topThreads: q('SELECT thread, COUNT(*) AS n FROM posts WHERE deleted = 0 GROUP BY thread ORDER BY n DESC LIMIT 10'),
+      pro: q('SELECT COUNT(*) AS n FROM users WHERE pro_until > ?'),
+      revenue: q("SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM payments WHERE status = 'paid' AND paid_at >= ?"),
+      recentPayments: q("SELECT p.order_id, p.plan, p.amount, p.status, p.created_at, p.paid_at, u.email FROM payments p JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 20")
     }
   };
   const tx = fn => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };

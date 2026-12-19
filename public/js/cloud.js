@@ -121,6 +121,7 @@ window.ZTO = (function () {
   api.aiError = e => {
     const c = e && e.code;
     if (c === 'signed_out') return 'Sign in (it’s free) to use the AI features.';
+    if (c === 'pro_required') return (e.message || 'You’ve used today’s free AI requests.') + ' See Pro under Pricing.';
     if (c === 'quota') return e.message || 'You’ve used today’s AI requests. They reset at midnight UTC.';
     if (c === 'not_granted') return 'AI access was declined for this page.';
     if (c === 'rate_limited') return 'Too many AI requests right now. Wait a minute and try again.';
@@ -213,6 +214,8 @@ window.ZTO = (function () {
     api.uid = uid; api.claudeUser = u; store = claudeStore(d, uid);
     merge();
   }
-  setTimeout(start, 30);
+  let startedResolve; api.started = new Promise(r => { startedResolve = r; });
+  api.setUser = setUser;
+  setTimeout(() => start().finally(startedResolve), 30);
   return api;
 })();

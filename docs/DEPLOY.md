@@ -94,6 +94,28 @@ To update later: `git pull && docker build -t zerotooffer . && docker rm -f zto 
 2. Create an API key and set `RESEND_API_KEY`.
 3. Set `MAIL_FROM` to an address on that domain, for example `Zero to Offer <no-reply@your-domain>`.
 
+## 4b. Payments with Cashfree (Pro)
+
+Pro is a one-time pass: ₹299 for 30 days or ₹1,999 for 365 days, with no auto-renew. It raises the daily AI limit (mock interviews, plan reviews). Everything else stays free. Without Cashfree keys the site behaves exactly as before: no paywall, no Pro box.
+
+1. Sign up at merchant.cashfree.com and finish KYC (PAN, Aadhaar, bank account). Until KYC is approved you can only use test mode.
+2. In the dashboard, open Developers → API Keys. Copy the **test** App ID and Secret Key first.
+3. Set these on the server (never commit them):
+   ```
+   CASHFREE_APP_ID=...
+   CASHFREE_SECRET_KEY=...
+   CASHFREE_ENV=sandbox          # change to production after KYC, with the production keys
+   AI_FREE_DAILY=3               # free accounts' AI requests per day when payments are on
+   AI_DAILY_LIMIT=40             # Pro accounts' AI requests per day
+   PRO_PRICE_MONTH=299           # optional
+   PRO_PRICE_YEAR=1999           # optional
+   ```
+4. In the Cashfree dashboard, add a webhook for payment events pointing to `https://YOUR-DOMAIN/api/billing/webhook`. The server checks Cashfree's signature on every call. (The order also carries this URL automatically when APP_URL starts with https.)
+5. Whitelist your domain in Cashfree (Developers → Whitelisting) before going live, or production checkout is refused.
+6. Test: sign in, open Pricing, pay with Cashfree's test UPI/card details. You come back to the site and Pro shows "until <date>". The admin page lists recent payments and revenue.
+
+How Pro is granted: the page never decides. The server asks Cashfree for the order status, checks the amount and the owner, and only then adds days. A second purchase adds days on top of the remaining time.
+
 ## 5. Backups
 
 All data is in one file, `zto.db`. Back it up daily:

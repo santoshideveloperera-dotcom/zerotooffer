@@ -4,17 +4,17 @@ const { HttpError } = require('./http');
 const CSP = [
   "default-src 'self'",
   // index.html has inline scripts and styles; everything else must come from this site.
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://sdk.cashfree.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://*.cashfree.com",
   "worker-src 'self' blob:",
-  "frame-src 'self' blob: data:",
+  "frame-src 'self' blob: data: https://*.cashfree.com",
   "media-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self' https://*.cashfree.com",
   "frame-ancestors 'none'"
 ].join('; ');
 
