@@ -25,6 +25,7 @@
       return { k: id, t: h.t, p: h.sum || '', a: (h.def || '').replace(/<[^>]+>/g, ''), l: 't-' + id, ll: 'Open the full topic' };
     });
   }
+  const richOf = (list, i) => ((window.RICH7 || {})[list.id] || [])[i];
   const key = (list, it, i) => list.id + ':' + (it.k || i);
   const count = list => items(list).filter((it, i) => done[key(list, it, i)]).length;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} };
@@ -40,6 +41,25 @@
     if (tot) tot.innerHTML = `<span>${total} of 140 topics done</span><span class="l7bar"><i style="width:${total / 1.4}%"></i></span>`;
   }
 
+  // Longer lesson: story, sample data, the example and its real output, steps, common mistake, interview question, quiz.
+  const picks = {};
+  const tbl = t => `<figure class="l7tb"><figcaption translate="no">${esc(t.title)}</figcaption><div><table translate="no"><thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+    <tbody>${t.rows.map(r => `<tr>${r.map(v => `<td${v === 'NULL' ? ' class="nul"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></figure>`;
+  function rich(r, it, k) {
+    const pick = picks[k], answered = pick !== undefined;
+    return `<p class="l7story">${esc(r.story)}</p>
+      <p>${esc(it.p)}</p>
+      ${r.data.length ? `<h4>The data</h4><div class="l7tbs">${r.data.map(tbl).join('')}</div>` : ''}
+      <h4>The example</h4><pre translate="no"><code>${esc(r.code)}</code></pre>
+      ${r.result ? `<h4>What you get back</h4><div class="l7tbs">${tbl(r.result)}</div>` : ''}
+      <h4>Step by step</h4><ol>${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ol>
+      <div class="l7warn"><b>Common mistake</b> ${esc(r.mistake)}</div>
+      <h4>The interviewer asks</h4><p><b>${esc(r.ask[0])}</b><br>${esc(r.ask[1])}</p>
+      <div class="l7quiz"><b>Your turn: ${esc(r.quiz.q)}</b>
+        <div>${r.quiz.options.map((o, i) => `<button type="button" data-lq="${i}" class="${answered && i === r.quiz.answer ? 'ok' : answered && i === pick ? 'bad' : ''}">${esc(o)}</button>`).join('')}</div>
+        <p role="status">${answered ? esc((pick === r.quiz.answer ? 'Correct. ' : 'Not quite. ') + r.quiz.why) : ''}</p></div>`;
+  }
+
   function renderList() {
     const list = L[cur], its = items(list);
     body.innerHTML = `<div class="l7list"><div class="l7head"><div><h3 style="margin:0;font-size:22px">${esc(list.name)}</h3><p>${esc(list.blurb)}</p></div><b>${count(list)} / 20</b></div>
@@ -48,7 +68,9 @@
         return `<div class="l7i${done[k] ? ' done' : ''}${isOpen ? ' open' : ''}" data-k="${esc(k)}">
           <div class="l7row"><button type="button" class="l7ck" data-ck aria-pressed="${!!done[k]}" aria-label="Mark ${esc(it.t)} as done"><span aria-hidden="true">${done[k] ? '✓' : ''}</span></button>
           <button type="button" class="l7t" data-op aria-expanded="${isOpen}"><em>${i + 1}</em>${esc(it.t)}</button></div>
-          ${isOpen ? `<div class="l7d">
+          ${isOpen && richOf(list, i) ? `<div class="l7d">${rich(richOf(list, i), it, k)}
+            ${done[k] ? '' : '<p><button type="button" class="btn pri" data-ck>I can explain this. Tick it off</button></p>'}
+          </div>` : isOpen ? `<div class="l7d">
             ${it.p ? `<h4>In plain words</h4><p>${esc(it.p)}</p>` : ''}
             ${it.a ? `<h4>${list.patterns ? 'When to use it' : list.hld ? 'The definition' : 'What to say in the interview'}</h4><p>${esc(it.a.replace(/^Spot it when: /, ''))}</p>` : ''}
             ${it.c ? `<pre translate="no"><code>${esc(it.c)}</code></pre>` : ''}
@@ -69,7 +91,11 @@
   body.onclick = e => {
     const row = e.target.closest('.l7i'); if (!row) return;
     const k = row.dataset.k;
-    if (e.target.closest('[data-ck]')) {
+    const q = e.target.closest('[data-lq]');
+    if (q) {
+      picks[k] = +q.dataset.lq; renderList();
+      const b = body.querySelector(`.l7i[data-k="${CSS.escape(k)}"] [data-lq="${picks[k]}"]`); if (b) b.focus();
+    } else if (e.target.closest('[data-ck]')) {
       if (done[k]) delete done[k]; else done[k] = Date.now();
       save();
       if (done[k] && open === k) open = null;

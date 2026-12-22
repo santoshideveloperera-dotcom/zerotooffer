@@ -614,6 +614,18 @@ pre.code{margin:10px 0 0;padding:10px 0 14px;overflow-x:auto;font:13.5px/1.7 var
 .l7d{padding:0 18px 16px 62px}.l7d p{margin:0 0 10px}.l7d h4{font-size:13px;color:var(--mut);margin:12px 0 4px}
 .l7d pre{max-width:100%;box-sizing:border-box;margin:8px 0;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);overflow:auto;font-size:13.5px;white-space:pre}
 @media(max-width:600px){.l7d{padding:0 14px 14px 14px}}
+.l7story{font-size:17px;line-height:1.6;padding:12px 14px;border-radius:12px;background:var(--acc2)}
+.l7d ol{margin:0 0 12px;padding-left:20px}.l7d li{margin-bottom:5px}
+.l7tbs{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;min-width:0}
+.l7tb{margin:0;max-width:100%}.l7tb figcaption{font-size:12.5px;font-weight:700;color:var(--mut);margin-bottom:4px}
+.l7tb div{overflow-x:auto}.l7tb table{border-collapse:collapse;font-size:13.5px;background:var(--bg)}
+.l7tb th,.l7tb td{border:1px solid var(--line);padding:5px 10px;text-align:left;white-space:nowrap}.l7tb td.nul{color:var(--mut);font-style:italic}
+.l7warn{margin:14px 0;padding:11px 14px;border-left:4px solid var(--bad);border-radius:8px;background:var(--bg)}.l7warn b{display:block;color:var(--bad);font-size:13.5px}
+.l7quiz{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.l7quiz div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.l7quiz button{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 14.5px var(--ui);cursor:pointer}
+.l7quiz button.ok{border-color:var(--ok);background:var(--ok2)}.l7quiz button.bad{border-color:var(--bad)}
+.l7quiz p{margin:10px 0 0}.l7quiz p:empty{display:none}
 .ptabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 .ptabs a{flex:none;min-height:44px;display:inline-flex;align-items:center;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:700;font-size:15px}
 .ptabs a.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
@@ -4194,6 +4206,7 @@ list();show(CH[0].id,false,true);$('jgrid').classList.remove('detail');fromHash(
 <script src="js/account.js"></script>
 <script src="js/pro.js"></script>
 <script src="content/lists7.js"></script>
+<script src="content/rich-sql.js"></script>
 <script src="js/lists7.js"></script>
 <script>if(window.ZThinkUI){ZThinkUI.mountRoutine();ZThinkUI.mountDrill();if(window.ZTO_PSHOW&&/^#p-/.test(location.hash||''))ZTO_PSHOW();}</script>
 <script>
